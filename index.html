@@ -78,9 +78,6 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
     <input id="fGallery" type="file" accept="image/*,.heic,.heif" multiple class="hidden">
     <button class="btn" id="bPhoto" type="button">Tirar fotografia</button>
     <button class="btn sec" id="bGallery" type="button">Escolher fotos (uma ou várias)</button>
-    <button class="btn sec" id="bGPhotos" type="button">Google Fotos</button>
-    <a class="btn red hidden" id="aGPick" href="#" target="_blank" rel="noopener">Abrir Google Fotos e escolher</a>
-    <div class="status" id="gStatus"></div>
     <p class="hint">No computador, também pode arrastar fotos para esta página.</p>
     <p class="hint">Cada fotografia dá origem a uma denúncia (um PDF). Todas seguem no mesmo email.</p>
   </section>
@@ -128,7 +125,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
     <div class="success hidden" id="sentBox"></div>
     <button class="btn sec" id="bNew" type="button">Nova denúncia</button>
   </section>
-  <p class="hint" style="text-align:center">Versão 2026-12-09 20:00</p>
+  <p class="hint" style="text-align:center">Versão 2026-12-09 20:15</p>
 </main>
 
 <datalist id="makes"><option value="Audi"><option value="BMW"><option value="Citroën"><option value="Dacia"><option value="Fiat"><option value="Ford"><option value="Honda"><option value="Hyundai"><option value="Kia"><option value="Mazda"><option value="Mercedes-Benz"><option value="Mini"><option value="Mitsubishi"><option value="Nissan"><option value="Opel"><option value="Peugeot"><option value="Renault"><option value="Seat"><option value="Skoda"><option value="Smart"><option value="Tesla"><option value="Toyota"><option value="Volkswagen"><option value="Volvo"></datalist>
@@ -161,7 +158,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
     <p class="hint">Crie uma conta grátis em platerecognizer.com e copie o token em "Snapshot Cloud". Fica só neste dispositivo.</p>
     <label for="sClaude">Claude (opcional, pago à parte): chave da API Anthropic</label><input id="sClaude" type="password" placeholder="sk-ant-..." autocomplete="off">
     <p class="hint">Fica só neste dispositivo e é enviada apenas para api.anthropic.com. Crie em platform.claude.com → API Keys e defina um limite de gastos.</p>
-    <label for="sGClient">Google (Fotos e envio pelo Gmail): OAuth Client ID (opcional)</label><input id="sGClient" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off">
+    <label for="sGClient">Google (envio pelo Gmail): OAuth Client ID</label><input id="sGClient" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off">
     <button class="btn" value="save">Guardar</button>
   </form>
 </dialog>
@@ -391,9 +388,9 @@ async function processFile(file, opts = {}){
   if (exif?.errors?.length && !exif.DateTimeOriginal) exif = null;
   if (exif && exif.latitude == null) { try { Object.assign(exif, await exifr.gps(file) || {}); } catch {} }
   if (!exif && isHeic(file)) exif = await heicExif(file);
-  const when = exif?.DateTimeOriginal || exif?.CreateDate || opts.when || (opts.fresh ? new Date() : new Date(file.lastModified || Date.now()));
+  const when = exif?.DateTimeOriginal || exif?.CreateDate || (opts.fresh ? new Date() : new Date(file.lastModified || Date.now()));
   set(it, dParts(when instanceof Date && !isNaN(when) ? when : new Date()));
-  notes.push(exif?.DateTimeOriginal ? 'data/hora da foto' : opts.when ? 'data/hora do Google Fotos' : '<span class="errmsg">confirme a data/hora</span>');
+  notes.push(exif?.DateTimeOriginal ? 'data/hora da foto' : '<span class="errmsg">confirme a data/hora</span>');
   try {
     const bmp = await decode(file);
     const max = 1800, sc = Math.min(1, max / Math.max(bmp.width, bmp.height));
@@ -409,7 +406,7 @@ async function processFile(file, opts = {}){
   if (lat == null && (opts.fresh || recentShot)) { const g = await deviceGps(); if (g) { [lat, lon] = g; src = opts.fresh ? 'GPS do telemóvel' : 'GPS do telemóvel (foto tirada há pouco)'; } }
   if (lat != null) {
     notes.push(await locate(it, lat, lon, src));
-  } else { notes.push('<span class="errmsg">foto sem localização</span>' + (opts.when ? ' (o Google Fotos remove-a)' : '') + ': escolha no mapa, numa morada recente, ou escreva a rua'); recentChips(it); }
+  } else { notes.push('<span class="errmsg">foto sem localização</span>' + ': escolha no mapa, numa morada recente, ou escreva a rua'); recentChips(it); }
   it.notes = notes;
   status(it, notes.join(' · '));
   return it;
@@ -522,54 +519,20 @@ $('bGallery').onclick = () => $('fGallery').click();
 $('fPhoto').onchange = e => { if (e.target.files.length) processMany(e.target.files, () => ({fresh:true})); e.target.value = ''; };
 $('fGallery').onchange = e => { if (e.target.files.length) processMany(e.target.files, () => ({})); e.target.value = ''; };
 
-// ---------- Google Photos (Picker API) ----------
-const GP = 'https://photospicker.googleapis.com/v1';
-let gToken = null, gTokenExp = 0, gsiP = null;
+// ---------- Google sign-in (for Gmail sending) ----------
+let gsiP = null;
 const tokens = {};
-async function getToken(scope = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly'){
+async function getToken(scope){
   const t = tokens[scope];
-  if (t && Date.now() < t.exp) { gToken = t.tok; return t.tok; }
+  if (t && Date.now() < t.exp) return t.tok;
   await (gsiP ||= loadScript('https://accounts.google.com/gsi/client'));
   return new Promise((ok, ko) => {
     const tc = google.accounts.oauth2.initTokenClient({client_id: cfg('sGClient'), scope,
-      callback: r => { if (r.error) return ko(new Error(r.error)); tokens[scope] = {tok: r.access_token, exp: Date.now() + (r.expires_in - 60) * 1000}; gToken = r.access_token; gTokenExp = tokens[scope].exp; ok(gToken); },
+      callback: r => { if (r.error) return ko(new Error(r.error)); tokens[scope] = {tok: r.access_token, exp: Date.now() + (r.expires_in - 60) * 1000}; ok(r.access_token); },
       error_callback: e => ko(new Error(e.type || 'popup'))});
     tc.requestAccessToken();
   });
 }
-const gfetch = async (url, init = {}) => { const r = await fetch(url, {...init, headers:{...(init.headers||{}), Authorization:'Bearer ' + gToken}}); if (!r.ok) throw new Error('Google ' + r.status); return r; };
-$('bGPhotos').onclick = async () => {
-  const st = $('gStatus');
-  if (!cfg('sGClient')) { st.innerHTML = 'Para ligar ao Google Fotos, cole o seu <b>OAuth Client ID</b> em "Os meus dados" (ver instruções no README do projeto). No Android, "Escolher fotos" também mostra as fotos do Google Fotos.'; return; }
-  try {
-    st.textContent = 'A ligar à sua conta Google…';
-    await getToken();
-    const s = await (await gfetch(GP + '/sessions', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})).json();
-    const a = $('aGPick'); a.href = s.pickerUri; a.classList.remove('hidden');
-    st.textContent = 'Toque no botão vermelho, escolha as fotos no Google Fotos e carregue em Concluído. Depois volte a esta página.';
-    const every = (parseFloat(s.pollingConfig?.pollInterval) || 5) * 1000, until = Date.now() + 25 * 60000;
-    let sess = s;
-    while (!sess.mediaItemsSet && Date.now() < until) { await sleep(every); sess = await (await gfetch(`${GP}/sessions/${s.id}`)).json(); }
-    a.classList.add('hidden');
-    if (!sess.mediaItemsSet) { st.textContent = 'Tempo esgotado. Tente de novo.'; return; }
-    st.textContent = 'A descarregar fotos do Google Fotos…';
-    const picked = []; let page = '';
-    do {
-      const j = await (await gfetch(`${GP}/mediaItems?sessionId=${encodeURIComponent(s.id)}&pageSize=100${page ? '&pageToken=' + encodeURIComponent(page) : ''}`)).json();
-      picked.push(...(j.mediaItems || [])); page = j.nextPageToken;
-    } while (page);
-    const files = [], when = new Map();
-    for (const m of picked) {
-      if (!/^image\//.test(m.mediaFile?.mimeType || '')) continue;
-      const b = await (await gfetch(m.mediaFile.baseUrl + '=d')).blob();
-      const f = new File([b], m.mediaFile.filename || `foto_${m.id}.jpg`, {type: m.mediaFile.mimeType});
-      files.push(f); if (m.createTime) when.set(f, new Date(m.createTime));
-    }
-    gfetch(`${GP}/sessions/${s.id}`, {method:'DELETE'}).catch(() => {});
-    st.textContent = `${files.length} foto(s) importadas. O Google Fotos remove a localização das fotos, por isso confirme a rua de cada uma.`;
-    processMany(files, f => ({when: when.get(f)}));
-  } catch (e) { $('aGPick').classList.add('hidden'); st.innerHTML = '<span class="errmsg">Não foi possível usar o Google Fotos:</span> ' + esc(e.message); }
-};
 
 // ---------- PDF ----------
 function ptDate(iso){ const [y,m,d] = iso.split('-').map(Number); return `${d} de ${MONTHS[m-1]} de ${y}`; }
