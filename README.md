@@ -19,3 +19,11 @@ Google only lets apps open your Google Photos through the Picker API with your o
 5. Copy the Client ID (`...apps.googleusercontent.com`) into the app: "Os meus dados" -> "Google Fotos: OAuth Client ID".
 
 Note: Google Photos removes GPS location from downloaded photos, so the street must be typed (or use "Usar a minha localização atual"). On Android, "Escolher fotos" already shows Google Photos in the system picker, and those files usually keep their location.
+
+## Claude pre-fill (optional)
+
+Paste an Anthropic API key in "Os meus dados" and each photo is sent to Claude Opus 5.5 (vision, structured JSON output) to pre-fill the plate, make, model, infraction and any street/door number visible on signs. Fields you already typed are never overwritten; everything is marked "(confirme)".
+
+- The key stays in the phone's localStorage and is sent only to api.anthropic.com (the official SDK, bundled in `lib/anthropic-sdk.min.js`, with direct browser access enabled). It's your own single-user app, so no server is needed. Set a monthly spend limit on the key in the Claude Console.
+- Get a key at https://platform.claude.com/ → API Keys.
+- Cost is roughly a cent or two per photo.

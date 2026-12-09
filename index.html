@@ -119,7 +119,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
     <div class="status" id="sendStatus"></div>
     <button class="btn sec" id="bNew" type="button">Nova denúncia</button>
   </section>
-  <p class="hint" style="text-align:center">Versão 2026-12-09 17:00</p>
+  <p class="hint" style="text-align:center">Versão 2026-12-09 17:20</p>
 </main>
 
 <dialog id="dlg">
@@ -136,6 +136,8 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
     <label for="sSubj">Assunto do email</label><input id="sSubj">
     <label for="sBody">Texto do email (a assinatura com o seu nome é acrescentada no fim)</label><textarea id="sBody" style="min-height:160px"></textarea>
     <label for="sCc">Cópia para (o seu email, opcional)</label><input id="sCc" type="email" inputmode="email">
+    <label for="sClaude">Claude: chave da API Anthropic (opcional, preenche matrícula, marca, modelo e infração)</label><input id="sClaude" type="password" placeholder="sk-ant-..." autocomplete="off">
+    <p class="hint">Fica só neste dispositivo e é enviada apenas para api.anthropic.com. Crie em platform.claude.com → API Keys e defina um limite de gastos.</p>
     <label for="sGClient">Google Fotos: OAuth Client ID (opcional)</label><input id="sGClient" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off">
     <button class="btn" value="save">Guardar</button>
   </form>
@@ -170,7 +172,7 @@ const last = load(L_KEY);
 let items = [], seq = 0, unsigned = [], signedFiles = [];
 
 // ---------- settings ----------
-const sFields = ['sName','sShort','sCC','sAddr','sTo1','sTo2','sEmail','sSubj','sBody','sCc','sGClient'];
+const sFields = ['sName','sShort','sCC','sAddr','sTo1','sTo2','sEmail','sSubj','sBody','sCc','sClaude','sGClient'];
 const DEF = {sTo1:'Exmo. Senhor Comandante Distrital da', sTo2:'Polícia de Segurança Pública de Coimbra', sEmail:'cpcoimbra@psp.pt',
   sSubj:'Denúncia de infração de trânsito por testemunha',
   sBody:'Prezados senhores da Polícia Segurança Pública,\n\nVenho por este meio denunciar situações de infração de trânsito (estacionamento) de acordo com o n.º 1 do artigo 169.º- A do Código da Estrada.\nEnvio em anexo os documentos, devidamente preenchidos e assinados, necessários ao levantamento do auto, de acordo com o n.º 5 do artigo 170.º do Código da Estrada.\n\nMuito obrigado.\nCumprimentos,'};
@@ -280,6 +282,7 @@ function addItem(){
     <label for="${fid('street')}">Rua</label><input id="${fid('street')}" data-k="street" autocomplete="off">
     <div class="chips"></div>
     <button class="btn sec small loc" type="button">Usar a minha localização atual</button>
+    <button class="btn sec small ai hidden" type="button">Analisar com Claude</button>
     <div class="row"><div><label for="${fid('door')}">Junto ao N.º de Polícia</label><input id="${fid('door')}" data-k="door" inputmode="numeric" autocomplete="off"></div><div><label for="${fid('city')}">Localidade</label><input id="${fid('city')}" data-k="city" autocomplete="off"></div></div>
     <label for="${fid('plate')}">Matrícula</label><input id="${fid('plate')}" data-k="plate" autocapitalize="characters" placeholder="AA-00-AA" autocomplete="off">
     <div class="row"><div><label for="${fid('make')}">Marca</label><input id="${fid('make')}" data-k="make" autocomplete="off"></div><div><label for="${fid('model')}">Modelo</label><input id="${fid('model')}" data-k="model" autocomplete="off"></div></div>
@@ -295,6 +298,8 @@ function addItem(){
     if (!g) return status(it, '<span class="errmsg">Sem acesso à localização.</span> Autorize-a para este site nas definições do browser.');
     status(it, 'A procurar a morada…'); status(it, await locate(it, g[0], g[1], 'GPS do telemóvel'));
   };
+  const ai = el.querySelector('.ai'); ai.classList.toggle('hidden', !cfg('sClaude'));
+  ai.onclick = () => it.jpeg && analyze(it);
   ['inf','desc'].forEach(k => put(it, k));
   renumber();
   return it;
@@ -346,6 +351,62 @@ async function processMany(files, opts){
   const list = [...files];
   const done = [];
   for (const f of list) done.push(await processFile(f, opts(f)));
+  if (cfg('sClaude')) for (const it of done) if (it.jpeg && items.includes(it)) await analyze(it);
+}
+
+// ---------- Claude vision: plate, make, model, infraction ----------
+let sdkP = null;
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const VISION_SCHEMA = {
+  type:'object', additionalProperties:false,
+  required:['plate','plate_confidence','make','model','infraction','description','street_seen','door_seen'],
+  properties:{
+    plate:{type:'string', description:'Portuguese plate as AA-00-AA / 00-AA-00 / 00-00-AA / AA-00-00, or empty if not readable'},
+    plate_confidence:{type:'string', enum:['alta','media','baixa','nenhuma']},
+    make:{type:'string'}, model:{type:'string'},
+    infraction:{type:'string', enum:[...INF.map(i => i.k), 'nenhuma']},
+    description:{type:'string', description:'Short Portuguese phrase that completes "encontrava-se estacionado ...", e.g. "sobre o passeio"'},
+    street_seen:{type:'string', description:'Street name visible on a sign in the photo, or empty'},
+    door_seen:{type:'string', description:'Door number visible in the photo, or empty'}
+  }
+};
+async function analyze(it){
+  const note = html => status(it, it.notes.concat(html).join(' · '));
+  note('Claude a analisar a foto…');
+  try {
+    await (sdkP ||= loadScript('lib/anthropic-sdk.min.js'));
+    const client = new window.Anthropic({apiKey: cfg('sClaude'), dangerouslyAllowBrowser: true});
+    const res = await client.beta.messages.create({
+      model:'claude-opus-5-5', max_tokens:16000,
+      betas:['server-side-fallback-2026-07-01'], fallbacks:'default',
+      output_config:{effort:'medium', format:{type:'json_schema', schema:VISION_SCHEMA}},
+      system:'You help a Portuguese citizen document illegally parked cars for a police complaint under the Código da Estrada. Be literal and conservative: only report what is clearly visible. Never guess a plate character you cannot read; lower plate_confidence instead.',
+      messages:[{role:'user', content:[
+        {type:'image', source:{type:'base64', media_type:'image/jpeg', data:b64(it.jpeg)}},
+        {type:'text', text:'Identify the main parked vehicle in this photo. Return its licence plate, make and model, and which of these infractions best matches how it is parked:\n' + INF.map(i => `${i.k}: ${i.l} (${i.d})`).join('\n') + '\nUse "nenhuma" if none clearly applies. Also report any street name or door number visible on signs or buildings.'}
+      ]}]
+    });
+    if (res.stop_reason === 'refusal') throw new Error('o pedido foi recusado');
+    const txt = res.content.find(b => b.type === 'text')?.text;
+    const v = JSON.parse(txt || '{}');
+    const got = [];
+    const fill = (k, val) => { if (val && !String(it.f[k] || '').trim()) { set(it, {[k]: val}); return true; } return false; };
+    if (v.plate && v.plate_confidence !== 'nenhuma' && fill('plate', v.plate.toUpperCase())) got.push(`matrícula <b>${esc(v.plate.toUpperCase())}</b> (confiança ${esc(v.plate_confidence)})`);
+    if (fill('make', v.make)) got.push(esc(v.make));
+    if (fill('model', v.model)) got.push(esc(v.model));
+    if (v.infraction && v.infraction !== 'nenhuma' && INF.some(i => i.k === v.infraction)) {
+      set(it, {inf: v.infraction, desc: v.description || INF.find(i => i.k === v.infraction).d});
+      got.push('infração: ' + esc(INF.find(i => i.k === v.infraction).l));
+    }
+    if (v.street_seen && fill('street', v.street_seen)) { fill('door', v.door_seen); got.push('rua lida na foto: ' + esc(v.street_seen) + (v.door_seen ? ' ' + esc(v.door_seen) : '')); }
+    it.notes.push(got.length ? 'Claude: ' + got.join(', ') + ' (confirme)' : 'Claude: nada a acrescentar');
+    status(it, it.notes.join(' · '));
+  } catch (e) {
+    const A = window.Anthropic;
+    const msg = A && e instanceof A.AuthenticationError ? 'chave da API inválida' : A && e instanceof A.RateLimitError ? 'limite de pedidos, tente daqui a pouco' : A && e instanceof A.APIError ? `erro da API (${e.status ?? 'rede'})` : String(e.message || e);
+    it.notes.push('<span class="errmsg">Claude: ' + esc(msg) + '</span>');
+    status(it, it.notes.join(' · '));
+  }
 }
 
 // Drag and drop photos anywhere on the page (keeps the original file, with GPS)
