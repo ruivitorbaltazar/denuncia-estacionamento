@@ -121,6 +121,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
   <section class="card" id="c4">
     <h2><span class="n">4</span>Enviar</h2>
     <p class="hint" id="toLine">Destinatário: —</p>
+    <button class="btn red hidden" id="bApiSend" type="button" disabled>Enviar agora pela minha conta Gmail</button>
     <button class="btn red" id="bSend" type="button" disabled>Enviar email (Gmail)</button>
     <p class="hint" id="gmailHint">O Gmail abre num separador novo com destinatário, assunto e texto preenchidos. O Gmail não deixa sites juntarem anexos: arraste os PDFs assinados para a mensagem (estão na pasta onde a Autenticação.gov os guardou) ou use o botão abaixo para os descarregar.</p>
     <button class="btn sec" id="bDlSigned" type="button" disabled>Descarregar PDFs assinados</button>
@@ -132,10 +133,16 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
     <div class="status" id="sendStatus"></div>
     <button class="btn sec" id="bNew" type="button">Nova denúncia</button>
   </section>
-  <p class="hint" style="text-align:center">Versão 2026-12-09 19:15</p>
+  <p class="hint" style="text-align:center">Versão 2026-12-09 19:40</p>
 </main>
 
 <datalist id="makes"><option value="Audi"><option value="BMW"><option value="Citroën"><option value="Dacia"><option value="Fiat"><option value="Ford"><option value="Honda"><option value="Hyundai"><option value="Kia"><option value="Mazda"><option value="Mercedes-Benz"><option value="Mini"><option value="Mitsubishi"><option value="Nissan"><option value="Opel"><option value="Peugeot"><option value="Renault"><option value="Seat"><option value="Skoda"><option value="Smart"><option value="Tesla"><option value="Toyota"><option value="Volkswagen"><option value="Volvo"></datalist>
+<dialog id="sendDlg"><form method="dialog">
+  <h2>Confirmar envio à polícia</h2>
+  <div id="sendSummary" style="font-size:15px"></div>
+  <button class="btn red" value="send" id="bConfirmSend">Enviar agora</button>
+  <button class="btn sec" value="cancel">Cancelar</button>
+</form></dialog>
 <dialog id="mapDlg"><form method="dialog" style="padding:12px">
   <h2 style="margin:4px 4px 8px">Toque onde está o carro</h2>
   <div id="map" style="height:60vh;border-radius:12px"></div>
@@ -159,7 +166,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
     <p class="hint">Crie uma conta grátis em platerecognizer.com e copie o token em "Snapshot Cloud". Fica só neste dispositivo.</p>
     <label for="sClaude">Claude (opcional, pago à parte): chave da API Anthropic</label><input id="sClaude" type="password" placeholder="sk-ant-..." autocomplete="off">
     <p class="hint">Fica só neste dispositivo e é enviada apenas para api.anthropic.com. Crie em platform.claude.com → API Keys e defina um limite de gastos.</p>
-    <label for="sGClient">Google Fotos: OAuth Client ID (opcional)</label><input id="sGClient" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off">
+    <label for="sGClient">Google (Fotos e envio pelo Gmail): OAuth Client ID (opcional)</label><input id="sGClient" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off">
     <button class="btn" value="save">Guardar</button>
   </form>
 </dialog>
@@ -200,7 +207,7 @@ const DEF = {sTo1:'Exmo. Senhor Comandante Distrital da', sTo2:'Polícia de Segu
 const cfg = k => settings[k] || DEF[k] || '';
 function openSettings(){ sFields.forEach(f => $(f).value = settings[f] ?? DEF[f] ?? ''); $('dlg').showModal(); }
 $('bSettings').onclick = openSettings;
-$('setForm').addEventListener('submit', () => { sFields.forEach(f => settings[f] = $(f).value.trim()); save(S_KEY, settings); refreshTo(); });
+$('setForm').addEventListener('submit', () => { sFields.forEach(f => settings[f] = $(f).value.trim()); save(S_KEY, settings); refreshTo(); if (typeof refreshApiBtn === 'function') refreshApiBtn(); });
 function refreshTo(){ $('toLine').textContent = 'Destinatário: ' + (cfg('sEmail') || 'falta o email da polícia (em "Os meus dados")'); }
 refreshTo();
 if (!settings.sName) setTimeout(openSettings, 300);
@@ -523,12 +530,14 @@ $('fGallery').onchange = e => { if (e.target.files.length) processMany(e.target.
 // ---------- Google Photos (Picker API) ----------
 const GP = 'https://photospicker.googleapis.com/v1';
 let gToken = null, gTokenExp = 0, gsiP = null;
-async function getToken(){
-  if (gToken && Date.now() < gTokenExp) return gToken;
+const tokens = {};
+async function getToken(scope = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly'){
+  const t = tokens[scope];
+  if (t && Date.now() < t.exp) { gToken = t.tok; return t.tok; }
   await (gsiP ||= loadScript('https://accounts.google.com/gsi/client'));
   return new Promise((ok, ko) => {
-    const tc = google.accounts.oauth2.initTokenClient({client_id: cfg('sGClient'), scope:'https://www.googleapis.com/auth/photospicker.mediaitems.readonly',
-      callback: r => { if (r.error) return ko(new Error(r.error)); gToken = r.access_token; gTokenExp = Date.now() + (r.expires_in - 60) * 1000; ok(gToken); },
+    const tc = google.accounts.oauth2.initTokenClient({client_id: cfg('sGClient'), scope,
+      callback: r => { if (r.error) return ko(new Error(r.error)); tokens[scope] = {tok: r.access_token, exp: Date.now() + (r.expires_in - 60) * 1000}; gToken = r.access_token; gTokenExp = tokens[scope].exp; ok(gToken); },
       error_callback: e => ko(new Error(e.type || 'popup'))});
     tc.requestAccessToken();
   });
@@ -730,7 +739,7 @@ function renderSigned(){
   if (gen.length && !missing && ok === gen.length) $('c3').classList.add('done');
   // send in complaint order, then any unmatched extras
   signedFiles.sort((a, b) => { const ia = items.findIndex(x => x.signed === a), ib = items.findIndex(x => x.signed === b); return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib); });
-  $('bSend').disabled = !signedFiles.length; $('bDlSigned').disabled = !signedFiles.length; refreshMail();
+  $('bSend').disabled = !signedFiles.length; $('bDlSigned').disabled = !signedFiles.length; refreshMail(); refreshApiBtn();
 }
 $('fSigned').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) { await addSigned(fs); $('c4').scrollIntoView({behavior:'smooth'}); } };
 
@@ -769,6 +778,50 @@ function gmailSend(){
 }
 $('bDlSigned').onclick = () => download(signedFiles);
 $('bShare').onclick = () => MOBILE ? gmailSend() : shareSend();
+// ---------- send directly through the Gmail API (gmail.send scope) ----------
+const GSEND = 'https://www.googleapis.com/auth/gmail.send';
+const encWord = t => /^[\x20-\x7e]*$/.test(t) ? t : '=?UTF-8?B?' + b64(new TextEncoder().encode(t)) + '?=';
+const wrap = t => t.replace(/.{1,76}/g, '$&\r\n');
+async function buildMime(m, files){
+  const bnd = 'b' + Math.random().toString(36).slice(2);
+  const parts = [
+    `To: ${m.to}`, ...(settings.sCc ? [`Cc: ${settings.sCc}`] : []), `Subject: ${encWord(m.subject)}`, 'MIME-Version: 1.0',
+    `Content-Type: multipart/mixed; boundary="${bnd}"`, '',
+    `--${bnd}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap(b64(new TextEncoder().encode(m.body)))
+  ];
+  for (const f of files) {
+    const name = encWord(f.name);
+    parts.push(`--${bnd}`, `Content-Type: application/pdf; name="${name}"`, `Content-Disposition: attachment; filename="${name}"`, 'Content-Transfer-Encoding: base64', '', wrap(b64(new Uint8Array(await f.arrayBuffer()))));
+  }
+  parts.push(`--${bnd}--`, '');
+  return parts.join('\r\n');
+}
+function refreshApiBtn(){ const on = !!cfg('sGClient'); $('bApiSend').classList.toggle('hidden', !on); $('bApiSend').disabled = !signedFiles.length; }
+refreshApiBtn();
+$('bApiSend').onclick = () => {
+  const m = mail();
+  if (!m.to) { $('sendStatus').innerHTML = '<span class="errmsg">Falta o email da polícia em "Os meus dados".</span>'; return; }
+  const size = signedFiles.reduce((a, f) => a + f.size, 0);
+  const unsignedCount = items.filter(x => x.file && (!x.signed || !x.sig?.signed)).length;
+  $('sendSummary').innerHTML = `<p><b>Para:</b> ${esc(m.to)}${settings.sCc ? `<br><b>Cc:</b> ${esc(settings.sCc)}` : ''}<br><b>Assunto:</b> ${esc(m.subject)}</p>
+    <p><b>Anexos (${signedFiles.length}, ${(size/1048576).toFixed(1)} MB):</b><br>${signedFiles.map(f => esc(f.name)).join('<br>')}</p>
+    ${unsignedCount ? `<p class="errmsg">Atenção: ${unsignedCount} denúncia(s) sem PDF assinado.</p>` : ''}
+    <p class="hint">O email sai da sua conta Gmail e fica em "Enviados". Não é possível anular depois de enviar.</p>`;
+  $('sendDlg').showModal();
+};
+$('bConfirmSend').onclick = async e => {
+  e.preventDefault(); $('sendDlg').close();
+  const st = $('sendStatus'), m = mail();
+  try {
+    st.textContent = 'A ligar à sua conta Google…';
+    await getToken(GSEND);
+    st.textContent = 'A enviar…';
+    const r = await fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media', {method:'POST', headers:{Authorization:'Bearer ' + tokens[GSEND].tok, 'Content-Type':'message/rfc822'}, body: await buildMime(m, signedFiles)});
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error?.message || 'Google ' + r.status); }
+    st.innerHTML = `<span class="okmsg">Enviado para ${esc(m.to)} com ${signedFiles.length} anexo(s).</span> Pode ver a mensagem em "Enviados" no Gmail.`;
+    $('c4').classList.add('done'); $('bApiSend').disabled = true;
+  } catch (err) { st.innerHTML = '<span class="errmsg">Não foi enviado:</span> ' + esc(err.message || err) + '. Pode usar as outras formas de envio.'; }
+};
 $('bCopy').onclick = async () => { const m = mail(); try { await navigator.clipboard.writeText(`${m.to}\n\n${m.subject}\n\n${m.body}`); $('sendStatus').textContent = 'Copiado.'; } catch { $('sendStatus').textContent = 'Não foi possível copiar.'; } };
 $('bNew').onclick = () => location.reload();
 }

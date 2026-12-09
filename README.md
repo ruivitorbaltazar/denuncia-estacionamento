@@ -27,3 +27,12 @@ Paste an Anthropic API key in "Os meus dados" and each photo is sent to Claude O
 - The key stays in the phone's localStorage and is sent only to api.anthropic.com (the official SDK, bundled in `lib/anthropic-sdk.min.js`, with direct browser access enabled). It's your own single-user app, so no server is needed. Set a monthly spend limit on the key in the Claude Console.
 - Get a key at https://platform.claude.com/ → API Keys.
 - Cost is a few cents per photo (Opus 5.5: $4 / $20 per million input / output tokens).
+
+## Send directly from the app (Gmail API, optional)
+
+Uses the same OAuth Client ID as Google Photos. One-time setup in the same Google Cloud project:
+
+1. APIs & Services → Library → enable **Gmail API**.
+2. Google Auth Platform → **Data access** → Add or remove scopes → add `https://www.googleapis.com/auth/gmail.send` → Save. (Your account must still be listed under Audience → Test users.)
+
+The app then shows "Enviar agora pela minha conta Gmail". It asks for confirmation (recipient, Cc, subject, attachments) and sends with the signed PDFs attached. The message appears in Gmail's Sent folder. The app can only send, not read your mail.
