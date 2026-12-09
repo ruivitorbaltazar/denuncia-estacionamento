@@ -26,4 +26,4 @@ Paste an Anthropic API key in "Os meus dados" and each photo is sent to Claude O
 
 - The key stays in the phone's localStorage and is sent only to api.anthropic.com (the official SDK, bundled in `lib/anthropic-sdk.min.js`, with direct browser access enabled). It's your own single-user app, so no server is needed. Set a monthly spend limit on the key in the Claude Console.
 - Get a key at https://platform.claude.com/ → API Keys.
-- Cost is roughly a cent or two per photo.
+- Cost is a few cents per photo (Opus 5.5: $4 / $20 per million input / output tokens).
