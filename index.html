@@ -214,12 +214,22 @@ async function deviceGps(){
   try { const p = await new Promise((ok, ko) => navigator.geolocation.getCurrentPosition(ok, ko, {enableHighAccuracy:true, timeout:15000, maximumAge:60000})); return [p.coords.latitude, p.coords.longitude]; }
   catch { return null; }
 }
+async function fetchRetry(urls, init = {}, tries = 3){
+  let err;
+  for (let i = 0; i < tries; i++) {
+    const url = urls[i % urls.length];
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
+    try { const r = await fetch(url, {...init, signal:ctl.signal}); if (r.ok) return r; err = new Error('HTTP ' + r.status); }
+    catch (e) { err = e; } finally { clearTimeout(t); }
+    await sleep(1500 * (i + 1));
+  }
+  throw err;
+}
 let lastGeo = 0;
 async function geocode(lat, lon){
   const wait = 1100 - (Date.now() - lastGeo); if (wait > 0) await sleep(wait); // Nominatim: max 1 request/second
   lastGeo = Date.now();
-  const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=pt&lat=${lat}&lon=${lon}`);
-  if (!r.ok) throw new Error(r.status);
+  const r = await fetchRetry([`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=pt&lat=${lat}&lon=${lon}`]);
   const a = (await r.json()).address || {};
   return {street: a.road || a.pedestrian || a.footway || a.square || a.neighbourhood || '', door: a.house_number || '', city: a.city || a.town || a.village || a.municipality || ''};
 }
@@ -228,30 +238,37 @@ async function geocode(lat, lon){
 const dist = (a, b, c, d) => { const R = 6371000, r = Math.PI/180, x = (d-b)*r*Math.cos((a+c)/2*r), y = (c-a)*r; return Math.round(Math.sqrt(x*x + y*y)*R); };
 async function nearby(lat, lon){
   const q = `[out:json][timeout:15];nwr(around:60,${lat},${lon})["addr:housenumber"]["addr:street"];out center tags;`;
-  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
-  try {
-    const r = await fetch('https://overpass-api.de/api/interpreter', {method:'POST', body:'data=' + encodeURIComponent(q), headers:{'Content-Type':'application/x-www-form-urlencoded'}, signal:ctl.signal});
-    if (!r.ok) return [];
-    const seen = new Set(), out = [];
-    for (const e of (await r.json()).elements || []) {
-      const la = e.lat ?? e.center?.lat, lo = e.lon ?? e.center?.lon; if (la == null) continue;
-      const a = {street:e.tags['addr:street'], door:e.tags['addr:housenumber'], city:e.tags['addr:city'] || '', m:dist(lat, lon, la, lo)};
-      const key = a.street + '|' + a.door; if (seen.has(key)) continue; seen.add(key); out.push(a);
-    }
-    return out.sort((x, y) => x.m - y.m).slice(0, 6);
-  } catch { return []; } finally { clearTimeout(t); }
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await fetchRetry([`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(q)}`], {}, 1);
+      const j = JSON.parse(await r.text());
+      const seen = new Set(), out = [];
+      for (const e of j.elements || []) {
+        const la = e.lat ?? e.center?.lat, lo = e.lon ?? e.center?.lon; if (la == null) continue;
+        const a = {street:e.tags['addr:street'], door:e.tags['addr:housenumber'], city:e.tags['addr:city'] || '', m:dist(lat, lon, la, lo)};
+        const key = a.street + '|' + a.door; if (seen.has(key)) continue; seen.add(key); out.push(a);
+      }
+      return out.sort((x, y) => x.m - y.m).slice(0, 6);
+    } catch { await sleep(2000 * (i + 1)); }
+  }
+  return [];
 }
 async function locate(it, lat, lon, src){
   let a = null, err = '';
   try { a = await geocode(lat, lon); } catch (e) { err = String(e.message || e); }
   const near = await nearby(lat, lon);
   if (near.length) { const n = near[0]; a = {street:n.street, door:n.door, city:n.city || a?.city || ''}; }
+  else if (a?.street) near.push({...a, m: null});
   if (a) setAddr(it, a);
   const box = it.el.querySelector('.chips');
-  box.innerHTML = near.map((n, i) => `<button type="button" class="chip${i ? '' : ' on'}" data-i="${i}">${esc(n.street)} ${esc(n.door)} · ${n.m} m</button>`).join('');
+  box.innerHTML = near.map((n, i) => `<button type="button" class="chip${i ? '' : ' on'}" data-i="${i}">${esc(n.street)} ${esc(n.door)}${n.m != null ? ' · ' + n.m + ' m' : ''}</button>`).join('');
   box.onclick = e => { const b = e.target.closest('.chip'); if (!b) return; const n = near[+b.dataset.i]; set(it, {street:n.street, door:n.door, ...(n.city ? {city:n.city} : {})}); box.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); };
-  if (!a) return `<span class="errmsg">morada não encontrada</span> (${lat.toFixed(5)}, ${lon.toFixed(5)}${err ? ', ' + esc(err) : ''})`;
-  return `morada pelo ${src}` + (near.length ? `: edifício mais próximo a ${near[0].m} m (toque noutro se não for este)` : ' (confirme o n.º)');
+  if (!a) {
+    box.innerHTML = '<button type="button" class="chip retry">Tentar de novo</button>';
+    box.onclick = async e => { if (!e.target.closest('.retry')) return; status(it, 'A procurar a morada…'); status(it, await locate(it, lat, lon, src)); };
+    return `<span class="errmsg">morada não encontrada</span> (${lat.toFixed(5)}, ${lon.toFixed(5)}${err ? ', ' + esc(err) : ''})`;
+  }
+  return `morada pelo ${src}` + (near[0]?.m != null ? `: edifício mais próximo a ${near[0].m} m (toque noutro se não for este)` : ' (confirme o n.º)');
 }
 
 // ---------- items ----------
