@@ -62,6 +62,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
 .files{list-style:none;padding:0;margin:8px 0 0;font-size:14px}
 .files li{padding:6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;min-height:40px;padding:4px 12px;font:inherit;font-size:14px;cursor:pointer}.chip.on{border-color:var(--nav);box-shadow:inset 0 0 0 1px var(--nav)}
+.success{margin-top:12px;padding:16px;border-radius:14px;background:light-dark(#e6f4ec,#12301f);border:2px solid var(--ok)}.success h3{margin:0 0 6px;color:var(--ok);font-size:19px}.success p{margin:4px 0}
 .btn.small{min-height:44px;font-size:15px;margin-top:6px}
 </style>
 </head>
@@ -121,19 +122,13 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
   <section class="card" id="c4">
     <h2><span class="n">4</span>Enviar</h2>
     <p class="hint" id="toLine">Destinatário: —</p>
-    <button class="btn red hidden" id="bApiSend" type="button" disabled>Enviar agora pela minha conta Gmail</button>
-    <button class="btn red" id="bSend" type="button" disabled>Enviar email (Gmail)</button>
-    <p class="hint" id="gmailHint">O Gmail abre num separador novo com destinatário, assunto e texto preenchidos. O Gmail não deixa sites juntarem anexos: arraste os PDFs assinados para a mensagem (estão na pasta onde a Autenticação.gov os guardou) ou use o botão abaixo para os descarregar.</p>
-    <button class="btn sec" id="bDlSigned" type="button" disabled>Descarregar PDFs assinados</button>
-    <details><summary>Outras formas de enviar</summary>
-      <button class="btn sec" id="bShare" type="button">Partilhar com anexos (telemóvel: Mail/Gmail)</button>
-      <a class="btn sec" id="bMailto" href="#">Abrir na app de email predefinida</a>
-      <button class="btn sec" id="bCopy" type="button">Copiar endereço e texto</button>
-    </details>
+    <p class="hint hidden" id="noClient">Para enviar, cole o seu Google OAuth Client ID em "Os meus dados" (instruções no README).</p>
+    <button class="btn red" id="bApiSend" type="button" disabled>Enviar pela minha conta Gmail</button>
     <div class="status" id="sendStatus"></div>
+    <div class="success hidden" id="sentBox"></div>
     <button class="btn sec" id="bNew" type="button">Nova denúncia</button>
   </section>
-  <p class="hint" style="text-align:center">Versão 2026-12-09 19:40</p>
+  <p class="hint" style="text-align:center">Versão 2026-12-09 20:00</p>
 </main>
 
 <datalist id="makes"><option value="Audi"><option value="BMW"><option value="Citroën"><option value="Dacia"><option value="Fiat"><option value="Ford"><option value="Honda"><option value="Hyundai"><option value="Kia"><option value="Mazda"><option value="Mercedes-Benz"><option value="Mini"><option value="Mitsubishi"><option value="Nissan"><option value="Opel"><option value="Peugeot"><option value="Renault"><option value="Seat"><option value="Skoda"><option value="Smart"><option value="Tesla"><option value="Toyota"><option value="Volkswagen"><option value="Volvo"></datalist>
@@ -739,45 +734,12 @@ function renderSigned(){
   if (gen.length && !missing && ok === gen.length) $('c3').classList.add('done');
   // send in complaint order, then any unmatched extras
   signedFiles.sort((a, b) => { const ia = items.findIndex(x => x.signed === a), ib = items.findIndex(x => x.signed === b); return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib); });
-  $('bSend').disabled = !signedFiles.length; $('bDlSigned').disabled = !signedFiles.length; refreshMail(); refreshApiBtn();
+  refreshApiBtn();
 }
 $('fSigned').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) { await addSigned(fs); $('c4').scrollIntoView({behavior:'smooth'}); } };
 
 // ---------- step 4 ----------
 function mail(){ return {subject: cfg('sSubj'), body: cfg('sBody') + '\n\n' + (settings.sShort || settings.sName || ''), to: cfg('sEmail')}; }
-function refreshMail(){
-  const m = mail();
-  $('bMailto').href = `mailto:${encodeURIComponent(m.to)}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}${settings.sCc ? '&cc=' + encodeURIComponent(settings.sCc) : ''}`;
-}
-refreshMail();
-function gmailUrl(m){
-  const q = {view:'cm', fs:'1', to:m.to, su:m.subject, body:m.body};
-  if (settings.sCc) q.cc = settings.sCc;
-  return 'https://mail.google.com/mail/?' + Object.entries(q).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
-}
-const MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
-if (MOBILE) { $('bSend').textContent = 'Enviar email'; $('gmailHint').classList.add('hidden'); $('bDlSigned').classList.add('hidden'); $('bShare').textContent = 'Abrir no Gmail (sem anexos)'; }
-async function shareSend(){
-  const m = mail(), st = $('sendStatus');
-  if (!m.to) { st.innerHTML = '<span class="errmsg">Falta o email da polícia em "Os meus dados".</span>'; return; }
-  try { await navigator.clipboard.writeText(m.to); } catch {}
-  if (signedFiles.length && navigator.canShare?.({files:signedFiles})) {
-    try { await navigator.share({files:signedFiles, title:m.subject, text:m.body}); st.innerHTML = `Escolha a app <b>Mail</b>/<b>Gmail</b>. O endereço <b>${esc(m.to)}</b> foi copiado: cole-o no campo "Para" e envie.`; return; }
-    catch (e) { if (e.name === 'AbortError') return; }
-  }
-  location.href = $('bMailto').href;
-  st.textContent = 'Abri um email preenchido. Anexe os PDFs assinados e envie.';
-}
-$('bSend').onclick = () => MOBILE ? shareSend() : gmailSend();
-function gmailSend(){
-  const m = mail(), st = $('sendStatus');
-  if (!m.to) { st.innerHTML = '<span class="errmsg">Falta o email da polícia em "Os meus dados".</span>'; return; }
-  const w = window.open(gmailUrl(m), '_blank'); if (w) w.opener = null;
-  st.innerHTML = (w === null ? `<a href="${esc(gmailUrl(m))}" target="_blank" rel="noopener">Abrir o Gmail</a> (o browser bloqueou o separador). ` : '') +
-    `Agora junte ${signedFiles.length > 1 ? 'os ' + signedFiles.length + ' PDFs assinados' : 'o PDF assinado'} à mensagem no Gmail e envie.`;
-}
-$('bDlSigned').onclick = () => download(signedFiles);
-$('bShare').onclick = () => MOBILE ? gmailSend() : shareSend();
 // ---------- send directly through the Gmail API (gmail.send scope) ----------
 const GSEND = 'https://www.googleapis.com/auth/gmail.send';
 const encWord = t => /^[\x20-\x7e]*$/.test(t) ? t : '=?UTF-8?B?' + b64(new TextEncoder().encode(t)) + '?=';
@@ -796,7 +758,7 @@ async function buildMime(m, files){
   parts.push(`--${bnd}--`, '');
   return parts.join('\r\n');
 }
-function refreshApiBtn(){ const on = !!cfg('sGClient'); $('bApiSend').classList.toggle('hidden', !on); $('bApiSend').disabled = !signedFiles.length; }
+function refreshApiBtn(){ const on = !!cfg('sGClient'); $('noClient').classList.toggle('hidden', on); $('bApiSend').disabled = !on || !signedFiles.length; }
 refreshApiBtn();
 $('bApiSend').onclick = () => {
   const m = mail();
@@ -818,11 +780,15 @@ $('bConfirmSend').onclick = async e => {
     st.textContent = 'A enviar…';
     const r = await fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media', {method:'POST', headers:{Authorization:'Bearer ' + tokens[GSEND].tok, 'Content-Type':'message/rfc822'}, body: await buildMime(m, signedFiles)});
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error?.message || 'Google ' + r.status); }
-    st.innerHTML = `<span class="okmsg">Enviado para ${esc(m.to)} com ${signedFiles.length} anexo(s).</span> Pode ver a mensagem em "Enviados" no Gmail.`;
-    $('c4').classList.add('done'); $('bApiSend').disabled = true;
+    const n = signedFiles.length, when = new Date().toLocaleString('pt-PT', {dateStyle:'short', timeStyle:'short'});
+    st.textContent = '';
+    $('sentBox').innerHTML = `<h3>✓ Denúncia${n > 1 ? 's' : ''} enviada${n > 1 ? 's' : ''}</h3>
+      <p>${n} PDF${n > 1 ? 's' : ''} assinado${n > 1 ? 's' : ''} enviado${n > 1 ? 's' : ''} para <b>${esc(m.to)}</b> em ${esc(when)}.</p>
+      <p class="hint">Tem uma cópia em "Enviados" no Gmail.</p>`;
+    $('sentBox').classList.remove('hidden'); $('sentBox').scrollIntoView({behavior:'smooth', block:'center'});
+    $('c4').classList.add('done'); $('bApiSend').disabled = true; $('bApiSend').textContent = 'Enviado';
   } catch (err) { st.innerHTML = '<span class="errmsg">Não foi enviado:</span> ' + esc(err.message || err) + '. Pode usar as outras formas de envio.'; }
 };
-$('bCopy').onclick = async () => { const m = mail(); try { await navigator.clipboard.writeText(`${m.to}\n\n${m.subject}\n\n${m.body}`); $('sendStatus').textContent = 'Copiado.'; } catch { $('sendStatus').textContent = 'Não foi possível copiar.'; } };
 $('bNew').onclick = () => location.reload();
 }
 </script>
