@@ -94,13 +94,24 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
 
   <section class="card" id="c3">
     <h2><span class="n">3</span>Assinar com a Chave Móvel Digital</h2>
+    <details open><summary><b>No computador: assinar todos de uma vez</b> (aplicação Autenticação.gov)</summary>
     <ol class="steps">
-      <li>Guarde os PDFs (botão abaixo). No telemóvel, escolha <b>Guardar em Ficheiros</b> ou abra-os na app <b>gov.pt</b>.</li>
-      <li>Assine cada PDF na app gov.pt (Autenticação gov.pt → Assinar documentos) ou no site autenticacao.gov.pt. No computador, a aplicação Autenticação.gov aceita vários ficheiros de uma vez. Coloque a assinatura por baixo do seu nome, na página 1.</li>
-      <li>Volte aqui e escolha os PDFs assinados.</li>
+      <li>Descarregue o ZIP com todos os PDFs e abra-o (fica uma pasta com os PDFs).</li>
+      <li>Abra a aplicação <b>Autenticação.gov</b> (<a href="https://www.autenticacao.gov.pt/web/guest/cc-aplicacao" target="_blank" rel="noopener">instalar</a>) → <b>Assinatura</b> → <b>Adicionar ficheiros</b> e selecione todos os PDFs da pasta.</li>
+      <li>Ative a assinatura visível e coloque-a na página 1, por baixo do seu nome. Escolha <b>Chave Móvel Digital</b> e carregue em <b>Assinar</b>.</li>
+      <li>Escolha a pasta onde guardar, introduza o PIN de assinatura e o código SMS.</li>
+      <li>Arraste os PDFs assinados para esta página (ou use o botão "Escolher PDFs assinados"). A app associa cada um à sua denúncia.</li>
+    </ol>
+    <button class="btn" id="bZip" type="button" disabled>Descarregar todos (ZIP)</button>
+    </details>
+    <details><summary><b>No telemóvel: um a um</b> (app gov.pt ou site)</summary>
+    <ol class="steps">
+      <li>Guarde os PDFs (Guardar em Ficheiros) ou abra-os na app <b>gov.pt</b> → Assinar documentos.</li>
+      <li>Assine cada um, com a assinatura na página 1 por baixo do seu nome, e volte aqui com os PDFs assinados.</li>
     </ol>
     <button class="btn" id="bSave" type="button" disabled>Guardar / partilhar PDF</button>
     <a class="btn sec" href="https://frtend.reg.cmd.autenticacao.gov.pt/Ama.Registry.Frontend/Processes/DigitalSignature/DocumentSigning.aspx" target="_blank" rel="noopener">Assinar no site autenticacao.gov.pt</a>
+    </details>
     <input id="fSigned" type="file" accept="application/pdf,.pdf" multiple class="hidden">
     <button class="btn sec" id="bSigned" type="button">Escolher PDFs assinados</button>
     <ul class="files" id="signList"></ul>
@@ -119,7 +130,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
     <div class="status" id="sendStatus"></div>
     <button class="btn sec" id="bNew" type="button">Nova denúncia</button>
   </section>
-  <p class="hint" style="text-align:center">Versão 2026-12-09 18:30</p>
+  <p class="hint" style="text-align:center">Versão 2026-12-09 18:50</p>
 </main>
 
 <datalist id="makes"><option value="Audi"><option value="BMW"><option value="Citroën"><option value="Dacia"><option value="Fiat"><option value="Ford"><option value="Honda"><option value="Hyundai"><option value="Kia"><option value="Mazda"><option value="Mercedes-Benz"><option value="Mini"><option value="Mitsubishi"><option value="Nissan"><option value="Opel"><option value="Peugeot"><option value="Renault"><option value="Seat"><option value="Skoda"><option value="Smart"><option value="Tesla"><option value="Toyota"><option value="Volkswagen"><option value="Volvo"></datalist>
@@ -322,7 +333,7 @@ async function pickOnMap(it){
 
 // ---------- items ----------
 function addItem(){
-  const it = {id: ++seq, f:{date:'', time:'', street:'', door:'', city:'', plate:'', make:'', model:'', inf: last.inf || INF[0].k}, notes:[]};
+  const it = {id: ++seq, uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), f:{date:'', time:'', street:'', door:'', city:'', plate:'', make:'', model:'', inf: last.inf || INF[0].k}, notes:[]};
   it.f.desc = INF.find(i => i.k === it.f.inf).d;
   items.push(it);
   const el = document.createElement('div'); el.className = 'item'; el.id = 'it' + it.id;
@@ -366,7 +377,7 @@ function renumber(){
   $('bMake').disabled = !items.length;
   $('bMake').textContent = items.length > 1 ? `Gerar ${items.length} PDFs` : 'Gerar PDF';
 }
-function invalidate(){ if (unsigned.length) { unsigned = []; $('bSave').disabled = true; $('makeStatus').textContent = 'Dados alterados: gere os PDFs de novo.'; } }
+function invalidate(){ if (unsigned.length) { unsigned = []; $('bSave').disabled = true; $('bZip').disabled = true; $('makeStatus').textContent = 'Dados alterados: gere os PDFs de novo.'; } }
 
 async function processFile(file, opts = {}){
   const it = addItem();
@@ -497,6 +508,8 @@ async function analyze(it){
 // Drag and drop photos anywhere on the page (keeps the original file, with GPS)
 document.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
 document.addEventListener('drop', e => {
+  const pdfs = [...(e.dataTransfer?.files || [])].filter(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+  if (pdfs.length) { e.preventDefault(); addSigned(pdfs); $('c3').scrollIntoView({behavior:'smooth'}); return; }
   const fs = [...(e.dataTransfer?.files || [])].filter(f => /^image\//.test(f.type) || /\.(hei[cf]|jpe?g|png)$/i.test(f.name));
   if (!fs.length) return; e.preventDefault(); processMany(fs, () => ({})); $('c2').scrollIntoView({behavior:'smooth'});
 });
@@ -611,6 +624,7 @@ async function makePdf(it){
   const {PDFDocument, StandardFonts} = PDFLib;
   const doc = await PDFDocument.create();
   doc.setTitle('Denúncia de Estacionamento'); doc.setAuthor(settings.sName); doc.setLanguage('pt-PT');
+  doc.getInfoDict().set(PDFLib.PDFName.of('DenunciaId'), PDFLib.PDFString.of(it.uid));
   const F = {r: await doc.embedFont(StandardFonts.Helvetica), b: await doc.embedFont(StandardFonts.HelveticaBold)};
   const W = 595.28, H = 841.89, M = 72, TW = W - 2*M, SZ = 10.5, LH = 15.5;
   let p = doc.addPage([W, H]), y = H - 70;
@@ -629,7 +643,7 @@ async function makePdf(it){
   const sc = Math.min(TW/it.dims.w, 330/it.dims.h), iw = it.dims.w*sc, ih = it.dims.h*sc;
   p.drawImage(img, {x:(W-iw)/2, y:y-ih, width:iw, height:ih}); y -= ih + 40;
   for (const t of PAGE2) y = para(p, [[t]], M, y, TW, 9.5, F, 14) - 8;
-  return doc.save();
+  return doc.save({useObjectStreams:false});
 }
 
 $('bMake').onclick = async () => {
@@ -649,11 +663,12 @@ $('bMake').onclick = async () => {
       let base = `Denuncia_${it.f.plate.toUpperCase().replace(/[^A-Z0-9]+/g,'')}_${it.f.date}`, name = base, n = 2;
       while (names.has(name)) name = `${base}_${n++}`;
       names.add(name);
-      unsigned.push(new File([await makePdf(it)], name + '.pdf', {type:'application/pdf'}));
+      it.file = new File([await makePdf(it)], name + '.pdf', {type:'application/pdf'}); it.signed = null;
+      unsigned.push(it.file);
     }
     save(L_KEY, {inf: items[items.length-1].f.inf});
     remember(items.map(it => ({street:it.f.street, door:it.f.door, city:it.f.city, lat:it.lat, lon:it.lon})));
-    $('bSave').disabled = false; $('bSave').textContent = unsigned.length > 1 ? `Guardar / partilhar ${unsigned.length} PDFs` : 'Guardar / partilhar PDF';
+    $('bSave').disabled = false; $('bZip').disabled = false; $('bSave').textContent = unsigned.length > 1 ? `Guardar / partilhar ${unsigned.length} PDFs` : 'Guardar / partilhar PDF';
     $('c2').classList.add('done');
     st.innerHTML = `<span class="okmsg">${unsigned.length > 1 ? unsigned.length + ' PDFs prontos' : 'PDF pronto'}.</span> Passe ao passo 3.`;
     $('c3').scrollIntoView({behavior:'smooth'});
@@ -675,22 +690,47 @@ async function checkSig(f){
   for (const m of txt.matchAll(/\/Contents\s*<([0-9A-Fa-f\s]+)>/g)) der += m[1].replace(/\s/g,'').replace(/../g, h => String.fromCharCode(parseInt(h, 16)));
   return {signed, cmd: /Chave M.{1,4}vel Digital|Cart.{1,4}o de Cidad/.test(txt + der)};
 }
-$('fSigned').onchange = async e => {
-  const fs = [...e.target.files]; if (!fs.length) return;
-  for (const f of fs) if (!signedFiles.some(x => x.name === f.name && x.size === f.size)) signedFiles.push(f);
-  e.target.value = '';
-  let ok = 0; const rows = [];
-  for (const f of signedFiles) {
-    const r = await checkSig(f); if (r.signed) ok++;
-    rows.push(`<li>${r.signed ? '<span class="okmsg">Assinado' + (r.cmd ? ' (CMD/CC)' : '') + '</span>' : '<span class="errmsg">Sem assinatura</span>'} · ${esc(f.name)}</li>`);
-  }
-  $('signList').innerHTML = rows.join('');
-  $('signStatus').innerHTML = ok === signedFiles.length ? `<span class="okmsg">${ok} de ${signedFiles.length} assinados.</span>` : `<span class="errmsg">${signedFiles.length - ok} sem assinatura.</span> A polícia pode exigir assinatura qualificada.`;
-  if (unsigned.length && signedFiles.length < unsigned.length) $('signStatus').innerHTML += ` Faltam ${unsigned.length - signedFiles.length} dos ${unsigned.length} PDFs gerados (pode escolher mais).`;
-  if (ok === signedFiles.length) $('c3').classList.add('done');
-  $('bSend').disabled = false; refreshMail();
-  $('c4').scrollIntoView({behavior:'smooth'});
+let zipP = null;
+$('bZip').onclick = async () => {
+  if (!unsigned.length) return;
+  await (zipP ||= loadScript('lib/fflate.min.js'));
+  const files = {};
+  for (const f of unsigned) files[f.name] = [new Uint8Array(await f.arrayBuffer()), {level:0}];
+  const z = fflate.zipSync(files);
+  download([new File([z], `Denuncias_${new Date().toISOString().slice(0,10)}.zip`, {type:'application/zip'})]);
 };
+async function addSigned(fs){
+  for (const f of fs) {
+    if (signedFiles.some(x => x.name === f.name && x.size === f.size)) continue;
+    const txt = new TextDecoder('latin1').decode(new Uint8Array(await f.arrayBuffer()));
+    const uid = (txt.match(/\/DenunciaId\s*\(([a-z0-9]+)\)/) || [])[1];
+    const base = f.name.replace(/\.pdf$/i, '');
+    const it = items.find(x => x.uid === uid) || items.find(x => x.file && base.startsWith(x.file.name.replace(/\.pdf$/i, '')));
+    const r = await checkSig(f);
+    signedFiles.push(f);
+    if (it) { if (it.signed) signedFiles.splice(signedFiles.indexOf(it.signed), 1); it.signed = f; it.sig = r; }
+    else f._sig = r;
+  }
+  renderSigned();
+}
+function renderSigned(){
+  const rows = [], gen = items.filter(x => x.file);
+  let ok = 0;
+  gen.forEach(it => {
+    const i = items.indexOf(it) + 1;
+    if (it.signed) { if (it.sig.signed) ok++; rows.push(`<li>Denúncia ${i} (${esc(it.f.plate)}): ${it.sig.signed ? '<span class="okmsg">assinada' + (it.sig.cmd ? ' com CMD/CC' : '') + '</span>' : '<span class="errmsg">ficheiro sem assinatura</span>'}</li>`); }
+    else rows.push(`<li>Denúncia ${i} (${esc(it.f.plate)}): <span class="errmsg">falta o PDF assinado</span></li>`);
+  });
+  for (const f of signedFiles.filter(f => !items.some(x => x.signed === f))) rows.push(`<li>${esc(f.name)}: ${f._sig?.signed ? '<span class="okmsg">assinado</span>' : '<span class="errmsg">sem assinatura</span>'} (não corresponde a nenhuma denúncia desta sessão; será enviado na mesma)</li>`);
+  $('signList').innerHTML = rows.join('');
+  const missing = gen.filter(x => !x.signed).length;
+  $('signStatus').innerHTML = !gen.length ? '' : missing ? `<span class="errmsg">Faltam ${missing} de ${gen.length}.</span> Pode juntar mais PDFs assinados.` : ok === gen.length ? `<span class="okmsg">Todas as ${gen.length} denúncias estão assinadas.</span>` : '<span class="errmsg">Há PDFs sem assinatura.</span>';
+  if (gen.length && !missing && ok === gen.length) $('c3').classList.add('done');
+  // send in complaint order, then any unmatched extras
+  signedFiles.sort((a, b) => { const ia = items.findIndex(x => x.signed === a), ib = items.findIndex(x => x.signed === b); return (ia < 0 ? 1e9 : ia) - (ib < 0 ? 1e9 : ib); });
+  $('bSend').disabled = !signedFiles.length; refreshMail();
+}
+$('fSigned').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) { await addSigned(fs); $('c4').scrollIntoView({behavior:'smooth'}); } };
 
 // ---------- step 4 ----------
 function mail(){ return {subject: cfg('sSubj'), body: cfg('sBody') + '\n\n' + (settings.sShort || settings.sName || ''), to: cfg('sEmail')}; }
