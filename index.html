@@ -122,7 +122,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
     <h2><span class="n">4</span>Enviar</h2>
     <p class="hint" id="toLine">Destinatário: —</p>
     <button class="btn red" id="bSend" type="button" disabled>Enviar email (Gmail)</button>
-    <p class="hint">O Gmail abre num separador novo com destinatário, assunto e texto preenchidos. O Gmail não deixa sites juntarem anexos: arraste os PDFs assinados para a mensagem (estão na pasta onde a Autenticação.gov os guardou) ou use o botão abaixo para os descarregar.</p>
+    <p class="hint" id="gmailHint">O Gmail abre num separador novo com destinatário, assunto e texto preenchidos. O Gmail não deixa sites juntarem anexos: arraste os PDFs assinados para a mensagem (estão na pasta onde a Autenticação.gov os guardou) ou use o botão abaixo para os descarregar.</p>
     <button class="btn sec" id="bDlSigned" type="button" disabled>Descarregar PDFs assinados</button>
     <details><summary>Outras formas de enviar</summary>
       <button class="btn sec" id="bShare" type="button">Partilhar com anexos (telemóvel: Mail/Gmail)</button>
@@ -132,7 +132,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
     <div class="status" id="sendStatus"></div>
     <button class="btn sec" id="bNew" type="button">Nova denúncia</button>
   </section>
-  <p class="hint" style="text-align:center">Versão 2026-12-09 19:05</p>
+  <p class="hint" style="text-align:center">Versão 2026-12-09 19:15</p>
 </main>
 
 <datalist id="makes"><option value="Audi"><option value="BMW"><option value="Citroën"><option value="Dacia"><option value="Fiat"><option value="Ford"><option value="Honda"><option value="Hyundai"><option value="Kia"><option value="Mazda"><option value="Mercedes-Benz"><option value="Mini"><option value="Mitsubishi"><option value="Nissan"><option value="Opel"><option value="Peugeot"><option value="Renault"><option value="Seat"><option value="Skoda"><option value="Smart"><option value="Tesla"><option value="Toyota"><option value="Volkswagen"><option value="Volvo"></datalist>
@@ -746,22 +746,29 @@ function gmailUrl(m){
   if (settings.sCc) q.cc = settings.sCc;
   return 'https://mail.google.com/mail/?' + Object.entries(q).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
 }
-$('bSend').onclick = () => {
+const MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+if (MOBILE) { $('bSend').textContent = 'Enviar email'; $('gmailHint').classList.add('hidden'); $('bDlSigned').classList.add('hidden'); $('bShare').textContent = 'Abrir no Gmail (sem anexos)'; }
+async function shareSend(){
+  const m = mail(), st = $('sendStatus');
+  if (!m.to) { st.innerHTML = '<span class="errmsg">Falta o email da polícia em "Os meus dados".</span>'; return; }
+  try { await navigator.clipboard.writeText(m.to); } catch {}
+  if (signedFiles.length && navigator.canShare?.({files:signedFiles})) {
+    try { await navigator.share({files:signedFiles, title:m.subject, text:m.body}); st.innerHTML = `Escolha a app <b>Mail</b>/<b>Gmail</b>. O endereço <b>${esc(m.to)}</b> foi copiado: cole-o no campo "Para" e envie.`; return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  location.href = $('bMailto').href;
+  st.textContent = 'Abri um email preenchido. Anexe os PDFs assinados e envie.';
+}
+$('bSend').onclick = () => MOBILE ? shareSend() : gmailSend();
+function gmailSend(){
   const m = mail(), st = $('sendStatus');
   if (!m.to) { st.innerHTML = '<span class="errmsg">Falta o email da polícia em "Os meus dados".</span>'; return; }
   const w = window.open(gmailUrl(m), '_blank'); if (w) w.opener = null;
   st.innerHTML = (w === null ? `<a href="${esc(gmailUrl(m))}" target="_blank" rel="noopener">Abrir o Gmail</a> (o browser bloqueou o separador). ` : '') +
     `Agora junte ${signedFiles.length > 1 ? 'os ' + signedFiles.length + ' PDFs assinados' : 'o PDF assinado'} à mensagem no Gmail e envie.`;
-};
+}
 $('bDlSigned').onclick = () => download(signedFiles);
-$('bShare').onclick = async () => {
-  const m = mail(), st = $('sendStatus');
-  if (signedFiles.length && navigator.canShare?.({files:signedFiles})) {
-    try { await navigator.clipboard.writeText(m.to); } catch {}
-    try { await navigator.share({files:signedFiles, title:m.subject, text:m.body}); st.innerHTML = `O endereço <b>${esc(m.to)}</b> foi copiado: cole-o no campo "Para".`; }
-    catch (e) { if (e.name !== 'AbortError') st.textContent = 'Este browser não deixou partilhar os ficheiros.'; }
-  } else st.textContent = 'Este browser não permite partilhar ficheiros. Use o Gmail e junte os PDFs.';
-};
+$('bShare').onclick = () => MOBILE ? gmailSend() : shareSend();
 $('bCopy').onclick = async () => { const m = mail(); try { await navigator.clipboard.writeText(`${m.to}\n\n${m.subject}\n\n${m.body}`); $('sendStatus').textContent = 'Copiado.'; } catch { $('sendStatus').textContent = 'Não foi possível copiar.'; } };
 $('bNew').onclick = () => location.reload();
 }
