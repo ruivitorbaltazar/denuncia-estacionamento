@@ -61,6 +61,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
 .x{background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:10px;min-height:40px;min-width:40px;font-size:18px;cursor:pointer}
 .files{list-style:none;padding:0;margin:8px 0 0;font-size:14px}
 .files li{padding:6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;min-height:40px;padding:4px 12px;font:inherit;font-size:14px;cursor:pointer}.chip.on{border-color:var(--nav);box-shadow:inset 0 0 0 1px var(--nav)}
 .btn.small{min-height:44px;font-size:15px;margin-top:6px}
 </style>
 </head>
@@ -223,6 +224,36 @@ async function geocode(lat, lon){
   return {street: a.road || a.pedestrian || a.footway || a.square || a.neighbourhood || '', door: a.house_number || '', city: a.city || a.town || a.village || a.municipality || ''};
 }
 
+// Nearest buildings with a door number (OpenStreetMap via Overpass)
+const dist = (a, b, c, d) => { const R = 6371000, r = Math.PI/180, x = (d-b)*r*Math.cos((a+c)/2*r), y = (c-a)*r; return Math.round(Math.sqrt(x*x + y*y)*R); };
+async function nearby(lat, lon){
+  const q = `[out:json][timeout:15];nwr(around:60,${lat},${lon})["addr:housenumber"]["addr:street"];out center tags;`;
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch('https://overpass-api.de/api/interpreter', {method:'POST', body:'data=' + encodeURIComponent(q), headers:{'Content-Type':'application/x-www-form-urlencoded'}, signal:ctl.signal});
+    if (!r.ok) return [];
+    const seen = new Set(), out = [];
+    for (const e of (await r.json()).elements || []) {
+      const la = e.lat ?? e.center?.lat, lo = e.lon ?? e.center?.lon; if (la == null) continue;
+      const a = {street:e.tags['addr:street'], door:e.tags['addr:housenumber'], city:e.tags['addr:city'] || '', m:dist(lat, lon, la, lo)};
+      const key = a.street + '|' + a.door; if (seen.has(key)) continue; seen.add(key); out.push(a);
+    }
+    return out.sort((x, y) => x.m - y.m).slice(0, 6);
+  } catch { return []; } finally { clearTimeout(t); }
+}
+async function locate(it, lat, lon, src){
+  let a = null, err = '';
+  try { a = await geocode(lat, lon); } catch (e) { err = String(e.message || e); }
+  const near = await nearby(lat, lon);
+  if (near.length) { const n = near[0]; a = {street:n.street, door:n.door, city:n.city || a?.city || ''}; }
+  if (a) setAddr(it, a);
+  const box = it.el.querySelector('.chips');
+  box.innerHTML = near.map((n, i) => `<button type="button" class="chip${i ? '' : ' on'}" data-i="${i}">${esc(n.street)} ${esc(n.door)} · ${n.m} m</button>`).join('');
+  box.onclick = e => { const b = e.target.closest('.chip'); if (!b) return; const n = near[+b.dataset.i]; set(it, {street:n.street, door:n.door, ...(n.city ? {city:n.city} : {})}); box.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); };
+  if (!a) return `<span class="errmsg">morada não encontrada</span> (${lat.toFixed(5)}, ${lon.toFixed(5)}${err ? ', ' + esc(err) : ''})`;
+  return `morada pelo ${src}` + (near.length ? `: edifício mais próximo a ${near[0].m} m (toque noutro se não for este)` : ' (confirme o n.º)');
+}
+
 // ---------- items ----------
 function addItem(){
   const it = {id: ++seq, f:{date:'', time:'', street:'', door:'', city:'', plate:'', make:'', model:'', inf: last.inf || INF[0].k}, notes:[]};
@@ -234,6 +265,7 @@ function addItem(){
     <div class="top"><img alt="Fotografia ${it.id}"><div class="meta"><b>Denúncia ${items.length}</b><div class="st">A ler fotografia…</div></div><button class="x" type="button" aria-label="Remover">✕</button></div>
     <div class="row"><div><label for="${fid('date')}">Data</label><input id="${fid('date')}" data-k="date" type="date"></div><div><label for="${fid('time')}">Hora</label><input id="${fid('time')}" data-k="time" type="time"></div></div>
     <label for="${fid('street')}">Rua</label><input id="${fid('street')}" data-k="street" autocomplete="off">
+    <div class="chips"></div>
     <button class="btn sec small loc" type="button">Usar a minha localização atual</button>
     <div class="row"><div><label for="${fid('door')}">Junto ao N.º de Polícia</label><input id="${fid('door')}" data-k="door" inputmode="numeric" autocomplete="off"></div><div><label for="${fid('city')}">Localidade</label><input id="${fid('city')}" data-k="city" autocomplete="off"></div></div>
     <label for="${fid('plate')}">Matrícula</label><input id="${fid('plate')}" data-k="plate" autocapitalize="characters" placeholder="AA-00-AA" autocomplete="off">
@@ -248,7 +280,7 @@ function addItem(){
     status(it, 'A obter localização…');
     const g = await deviceGps();
     if (!g) return status(it, '<span class="errmsg">Sem acesso à localização.</span> Autorize-a para este site nas definições do browser.');
-    try { setAddr(it, await geocode(...g)); status(it, 'Morada pelo GPS do telemóvel.'); } catch { status(it, '<span class="errmsg">Não consegui obter a morada.</span>'); }
+    status(it, 'A procurar a morada…'); status(it, await locate(it, g[0], g[1], 'GPS do telemóvel'));
   };
   ['inf','desc'].forEach(k => put(it, k));
   renumber();
@@ -291,9 +323,8 @@ async function processFile(file, opts = {}){
   let lat = exif?.latitude, lon = exif?.longitude, src = 'GPS da foto';
   if (lat == null && opts.fresh) { const g = await deviceGps(); if (g) { [lat, lon] = g; src = 'GPS do telemóvel'; } }
   if (lat != null) {
-    try { const a = await geocode(lat, lon); setAddr(it, a); notes.push('morada pelo ' + src + (a.door ? '' : ' (confirme o n.º)')); }
-    catch { notes.push(`<span class="errmsg">morada não encontrada</span> (${lat.toFixed(5)}, ${lon.toFixed(5)})`); }
-  } else notes.push('<span class="errmsg">foto sem localização: escreva a rua</span>');
+    notes.push(await locate(it, lat, lon, src));
+  } else notes.push('<span class="errmsg">esta foto não tem GPS gravado</span>' + (/iPhone|iPad/.test(navigator.userAgent) ? ' (no iPhone, ao escolher fotos toque em "Opções" e ative "Localização")' : '') + ': toque em "Usar a minha localização atual" ou escreva a rua');
   it.notes = notes;
   status(it, notes.join(' · '));
   return it;
