@@ -6,7 +6,7 @@ Live: https://ruivitorbaltazar.github.io/denuncia-estacionamento/
 
 - Personal data stays in the phone's localStorage ("Os meus dados"). Nothing is uploaded except reverse-geocoding coordinates to OpenStreetMap Nominatim.
 - Reads JPEG and HEIC (HEIC converted in the browser with heic2any), with EXIF date and GPS.
-- Plate reading is best effort (Tesseract.js, loaded from jsDelivr on demand). Always check it.
+- Plate reading (optional, free): Plate Recognizer Snapshot Cloud token in "Os meus dados" (free account: 2,500 lookups/month, 1/second; make/model only if your account has the MMC add-on). The biggest car in the photo is used. Always check it.
 
 ## Google Photos (optional, one-time setup)
 
@@ -20,7 +20,7 @@ Google only lets apps open your Google Photos through the Picker API with your o
 
 Note: Google Photos removes GPS location from downloaded photos, so the street must be typed (or use "Usar a minha localização atual"). On Android, "Escolher fotos" already shows Google Photos in the system picker, and those files usually keep their location.
 
-## Claude pre-fill (optional)
+## Claude pre-fill (optional, paid API usage)
 
 Paste an Anthropic API key in "Os meus dados" and each photo is sent to Claude Opus 5.5 (vision, structured JSON output) to pre-fill the plate, make, model, infraction and any street/door number visible on signs. Fields you already typed are never overwritten; everything is marked "(confirme)".
 

@@ -119,9 +119,10 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
     <div class="status" id="sendStatus"></div>
     <button class="btn sec" id="bNew" type="button">Nova denúncia</button>
   </section>
-  <p class="hint" style="text-align:center">Versão 2026-12-09 17:20</p>
+  <p class="hint" style="text-align:center">Versão 2026-12-09 18:05</p>
 </main>
 
+<datalist id="makes"><option value="Audi"><option value="BMW"><option value="Citroën"><option value="Dacia"><option value="Fiat"><option value="Ford"><option value="Honda"><option value="Hyundai"><option value="Kia"><option value="Mazda"><option value="Mercedes-Benz"><option value="Mini"><option value="Mitsubishi"><option value="Nissan"><option value="Opel"><option value="Peugeot"><option value="Renault"><option value="Seat"><option value="Skoda"><option value="Smart"><option value="Tesla"><option value="Toyota"><option value="Volkswagen"><option value="Volvo"></datalist>
 <dialog id="dlg">
   <form method="dialog" id="setForm">
     <h2>Os meus dados</h2>
@@ -136,7 +137,9 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
     <label for="sSubj">Assunto do email</label><input id="sSubj">
     <label for="sBody">Texto do email (a assinatura com o seu nome é acrescentada no fim)</label><textarea id="sBody" style="min-height:160px"></textarea>
     <label for="sCc">Cópia para (o seu email, opcional)</label><input id="sCc" type="email" inputmode="email">
-    <label for="sClaude">Claude: chave da API Anthropic (opcional, preenche matrícula, marca, modelo e infração)</label><input id="sClaude" type="password" placeholder="sk-ant-..." autocomplete="off">
+    <label for="sPR">Leitura de matrículas: token do Plate Recognizer (grátis, 2500 fotos/mês)</label><input id="sPR" type="password" placeholder="token" autocomplete="off">
+    <p class="hint">Crie uma conta grátis em platerecognizer.com e copie o token em "Snapshot Cloud". Fica só neste dispositivo.</p>
+    <label for="sClaude">Claude (opcional, pago à parte): chave da API Anthropic</label><input id="sClaude" type="password" placeholder="sk-ant-..." autocomplete="off">
     <p class="hint">Fica só neste dispositivo e é enviada apenas para api.anthropic.com. Crie em platform.claude.com → API Keys e defina um limite de gastos.</p>
     <label for="sGClient">Google Fotos: OAuth Client ID (opcional)</label><input id="sGClient" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off">
     <button class="btn" value="save">Guardar</button>
@@ -172,7 +175,7 @@ const last = load(L_KEY);
 let items = [], seq = 0, unsigned = [], signedFiles = [];
 
 // ---------- settings ----------
-const sFields = ['sName','sShort','sCC','sAddr','sTo1','sTo2','sEmail','sSubj','sBody','sCc','sClaude','sGClient'];
+const sFields = ['sName','sShort','sCC','sAddr','sTo1','sTo2','sEmail','sSubj','sBody','sCc','sPR','sClaude','sGClient'];
 const DEF = {sTo1:'Exmo. Senhor Comandante Distrital da', sTo2:'Polícia de Segurança Pública de Coimbra', sEmail:'cpcoimbra@psp.pt',
   sSubj:'Denúncia de infração de trânsito por testemunha',
   sBody:'Prezados senhores da Polícia Segurança Pública,\n\nVenho por este meio denunciar situações de infração de trânsito (estacionamento) de acordo com o n.º 1 do artigo 169.º- A do Código da Estrada.\nEnvio em anexo os documentos, devidamente preenchidos e assinados, necessários ao levantamento do auto, de acordo com o n.º 5 do artigo 170.º do Código da Estrada.\n\nMuito obrigado.\nCumprimentos,'};
@@ -285,7 +288,7 @@ function addItem(){
     <button class="btn sec small ai hidden" type="button">Analisar com Claude</button>
     <div class="row"><div><label for="${fid('door')}">Junto ao N.º de Polícia</label><input id="${fid('door')}" data-k="door" inputmode="numeric" autocomplete="off"></div><div><label for="${fid('city')}">Localidade</label><input id="${fid('city')}" data-k="city" autocomplete="off"></div></div>
     <label for="${fid('plate')}">Matrícula</label><input id="${fid('plate')}" data-k="plate" autocapitalize="characters" placeholder="AA-00-AA" autocomplete="off">
-    <div class="row"><div><label for="${fid('make')}">Marca</label><input id="${fid('make')}" data-k="make" autocomplete="off"></div><div><label for="${fid('model')}">Modelo</label><input id="${fid('model')}" data-k="model" autocomplete="off"></div></div>
+    <div class="row"><div><label for="${fid('make')}">Marca</label><input id="${fid('make')}" data-k="make" list="makes" autocomplete="off"></div><div><label for="${fid('model')}">Modelo</label><input id="${fid('model')}" data-k="model" autocomplete="off"></div></div>
     <label for="${fid('inf')}">Infração</label><select id="${fid('inf')}" data-k="inf">${INF.map(i => `<option value="${i.k}">${esc(i.l)}</option>`).join('')}</select>
     <label for="${fid('desc')}">Descrição (texto que aparece na denúncia)</label><textarea id="${fid('desc')}" data-k="desc"></textarea>`;
   $('items').appendChild(el);
@@ -351,7 +354,39 @@ async function processMany(files, opts){
   const list = [...files];
   const done = [];
   for (const f of list) done.push(await processFile(f, opts(f)));
+  if (cfg('sPR')) for (const it of done) if (it.jpeg && items.includes(it)) await readPlate(it);
   if (cfg('sClaude')) for (const it of done) if (it.jpeg && items.includes(it)) await analyze(it);
+}
+
+// ---------- Plate Recognizer (free tier: 2500 lookups/month, 1 per second) ----------
+let lastPR = 0;
+const fmtPlate = p => { p = String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return p.length === 6 ? p.match(/../g).join('-') : p; };
+async function readPlate(it){
+  const notes = () => status(it, it.notes.join(' · '));
+  status(it, it.notes.concat('a ler matrícula…').join(' · '));
+  const send = async mmc => {
+    const wait = 1100 - (Date.now() - lastPR); if (wait > 0) await sleep(wait); lastPR = Date.now();
+    const fd = new FormData(); fd.append('upload', new Blob([it.jpeg], {type:'image/jpeg'}), 'foto.jpg'); fd.append('regions', 'pt'); if (mmc) fd.append('mmc', 'true');
+    return fetch('https://api.platerecognizer.com/v1/plate-reader/', {method:'POST', body:fd, headers:{Authorization:'Token ' + cfg('sPR')}});
+  };
+  try {
+    let r = await send(true);
+    if (!r.ok && r.status !== 403 && r.status !== 429) r = await send(false);
+    if (r.status === 403) throw new Error('token inválido ou sem lookups este mês');
+    if (r.status === 429) throw new Error('limite de pedidos, tente de novo');
+    if (!r.ok) throw new Error('erro ' + r.status);
+    const res = (await r.json()).results || [];
+    if (!res.length) { it.notes.push('matrícula não encontrada na foto'); return notes(); }
+    const area = x => (x.box ? (x.box.xmax - x.box.xmin) * (x.box.ymax - x.box.ymin) : 0);
+    const best = res.slice().sort((a, b) => area(b) - area(a))[0];   // the biggest (closest) car
+    const plate = fmtPlate(best.plate), conf = Math.round((best.score || 0) * 100);
+    if (!String(it.f.plate || '').trim()) set(it, {plate});
+    const mm = best.model_make?.[0];
+    if (mm?.make && !it.f.make) set(it, {make: mm.make.replace(/\b\w/g, c => c.toUpperCase())});
+    if (mm?.model && !it.f.model) set(it, {model: mm.model.replace(/\b\w/g, c => c.toUpperCase())});
+    it.notes.push(`matrícula lida: <b>${esc(plate)}</b> (${conf}%${res.length > 1 ? `, ${res.length} carros na foto` : ''}; confirme)` + (mm?.make ? ` · ${esc(mm.make)} ${esc(mm.model || '')}` : ''));
+  } catch (e) { it.notes.push('<span class="errmsg">matrícula: ' + esc(e.message || e) + '</span>'); }
+  notes();
 }
 
 // ---------- Claude vision: plate, make, model, infraction ----------
