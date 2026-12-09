@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Denúncia de Estacionamento</title>
+<meta name="theme-color" content="#0f3d5e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Denúncia">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+/*
+VOICE: calm, official, quick — a police form you can fill in 30 seconds.
+IDEA: a numbered paper form ("auto") in four steps.
+PICTURE: the photo itself is the hero once taken.
+COLOUR and TYPE: PSP navy #0f3d5e, white paper, signal red accent; system sans.
+LAYOUT: one column, big tap targets, sticky action bar.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#eef2f5,#0d1419);--paper:light-dark(#fff,#16212a);--ink:light-dark(#10202c,#e7eef3);--mut:light-dark(#5b6b77,#93a4b1);--nav:#0f3d5e;--acc:#d6312b;--ok:#1d7a46;--line:light-dark(#d5dde3,#2a3a46)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+header{background:var(--nav);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 18px 14px;display:flex;align-items:center;gap:12px}
+header h1{font-size:19px;margin:0;flex:1;line-height:1.2}
+header button{background:transparent;color:#fff;border:1px solid #ffffff55;border-radius:10px;min-height:40px;padding:0 12px;font-size:15px}
+main{max-width:640px;margin:0 auto;padding:14px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.card h2{font-size:17px;margin:0 0 10px;display:flex;gap:10px;align-items:center}
+.n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--nav);color:#fff;font-size:14px;flex:none}
+.done .n{background:var(--ok)}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px}
+textarea{min-height:80px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid #3b8fd0;outline-offset:1px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border:0;border-radius:12px;background:var(--nav);color:#fff;font-family:inherit;font-weight:600;font-size:17px;line-height:1.2;padding:0 16px;text-decoration:none;margin-top:10px;cursor:pointer}
+.btn.sec{background:transparent;color:var(--nav);border:2px solid var(--nav)}
+:root[data-dark] .btn.sec{color:#9cc8ea;border-color:#9cc8ea}
+.btn.red{background:var(--acc)}
+.btn[disabled]{opacity:.45}
+.shot{position:relative;border-radius:12px;overflow:hidden;background:#0003;aspect-ratio:4/3;display:grid;place-items:center;color:var(--mut)}
+.shot img{width:100%;height:100%;object-fit:cover}
+.hint{font-size:14px;color:var(--mut);margin:6px 0 0}
+.status{font-size:14px;margin-top:8px;color:var(--mut)}
+.status b{color:var(--ink)}
+.pill{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line);margin:2px 4px 2px 0}
+.okmsg{color:var(--ok);font-weight:600}
+.errmsg{color:var(--acc);font-weight:600}
+ol.steps{margin:6px 0 0;padding-left:20px;font-size:15px}
+ol.steps li{margin:4px 0}
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);background:var(--paper);color:var(--ink)}
+dialog::backdrop{background:#0008}
+dialog form{padding:18px}
+dialog h2{margin:0 0 6px;font-size:19px}
+.hidden{display:none!important}
+details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Denúncia de Estacionamento</h1>
+  <button id="bSettings" type="button">Os meus dados</button>
+</header>
+<main>
+  <section class="card" id="c1">
+    <h2><span class="n">1</span>Fotografia</h2>
+    <div class="shot" id="shot">Ainda sem fotografia</div>
+    <input id="fPhoto" type="file" accept="image/*" capture="environment" class="hidden">
+    <button class="btn" id="bPhoto" type="button">Tirar fotografia</button>
+    <button class="btn sec" id="bGallery" type="button">Escolher da galeria</button>
+    <input id="fGallery" type="file" accept="image/*" class="hidden">
+    <div class="status" id="autoStatus"></div>
+  </section>
+
+  <section class="card" id="c2">
+    <h2><span class="n">2</span>Confirmar dados</h2>
+    <div class="row">
+      <div><label for="dDate">Data</label><input id="dDate" type="date"></div>
+      <div><label for="dTime">Hora</label><input id="dTime" type="time"></div>
+    </div>
+    <label for="dStreet">Rua</label><input id="dStreet" autocomplete="off">
+    <div class="row">
+      <div><label for="dDoor">Junto ao N.º de Polícia</label><input id="dDoor" inputmode="numeric" autocomplete="off"></div>
+      <div><label for="dCity">Localidade</label><input id="dCity" autocomplete="off"></div>
+    </div>
+    <label for="dPlate">Matrícula</label><input id="dPlate" autocapitalize="characters" placeholder="AA-00-AA" autocomplete="off">
+    <div class="row">
+      <div><label for="dMake">Marca</label><input id="dMake" autocomplete="off"></div>
+      <div><label for="dModel">Modelo</label><input id="dModel" autocomplete="off"></div>
+    </div>
+    <label for="dInf">Infração</label><select id="dInf"></select>
+    <label for="dDesc">Descrição (texto que aparece na denúncia)</label>
+    <textarea id="dDesc"></textarea>
+    <button class="btn" id="bMake" type="button">Gerar PDF</button>
+    <div class="status" id="makeStatus"></div>
+  </section>
+
+  <section class="card" id="c3">
+    <h2><span class="n">3</span>Assinar com a Chave Móvel Digital</h2>
+    <ol class="steps">
+      <li>Guarde o PDF (botão abaixo). No telemóvel, escolha <b>Guardar em Ficheiros</b> ou abra-o diretamente na app <b>gov.pt</b>.</li>
+      <li>Assine na app gov.pt (Autenticação gov.pt → Assinar documentos) ou no site autenticacao.gov.pt. Coloque a assinatura visível no espaço por baixo do seu nome, na página 1.</li>
+      <li>Volte aqui e escolha o PDF assinado.</li>
+    </ol>
+    <button class="btn" id="bSave" type="button" disabled>Guardar / partilhar PDF</button>
+    <a class="btn sec" href="https://www.autenticacao.gov.pt/" target="_blank" rel="noopener">Abrir autenticacao.gov.pt</a>
+    <input id="fSigned" type="file" accept="application/pdf,.pdf" class="hidden">
+    <button class="btn sec" id="bSigned" type="button">Escolher PDF assinado</button>
+    <div class="status" id="signStatus"></div>
+  </section>
+
+  <section class="card" id="c4">
+    <h2><span class="n">4</span>Enviar</h2>
+    <p class="hint" id="toLine">Destinatário: —</p>
+    <button class="btn red" id="bSend" type="button" disabled>Enviar email</button>
+    <details><summary>Não abriu o email com o anexo?</summary>
+      <p class="hint">Alguns telemóveis não deixam anexar ficheiros a partir do browser. Nesse caso use o botão abaixo: abre um email já preenchido e só tem de anexar o PDF assinado (está na pasta onde o guardou).</p>
+      <a class="btn sec" id="bMailto" href="#">Abrir email sem anexo</a>
+      <button class="btn sec" id="bCopy" type="button">Copiar endereço e texto</button>
+    </details>
+    <div class="status" id="sendStatus"></div>
+    <button class="btn sec" id="bNew" type="button">Nova denúncia</button>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="setForm">
+    <h2>Os meus dados</h2>
+    <p class="hint">Guardados só neste telemóvel. Aparecem no texto da denúncia.</p>
+    <label for="sName">Nome completo</label><input id="sName" autocomplete="name">
+    <label for="sShort">Nome para a despedida</label><input id="sShort" placeholder="ex.: Rui Baltazar">
+    <label for="sCC">N.º do Cartão de Cidadão</label><input id="sCC" inputmode="numeric">
+    <label for="sAddr">Morada (rua, n.º, andar, código postal, localidade)</label><textarea id="sAddr"></textarea>
+    <label for="sTo1">Destinatário, linha 1</label><input id="sTo1" placeholder="Exmo. Senhor Comandante Distrital da">
+    <label for="sTo2">Destinatário, linha 2</label><input id="sTo2" placeholder="Polícia de Segurança Pública de Coimbra">
+    <label for="sEmail">Email da polícia</label><input id="sEmail" type="email" inputmode="email">
+    <label for="sSubj">Assunto do email</label><input id="sSubj">
+    <label for="sBody">Texto do email (a assinatura com o seu nome é acrescentada no fim)</label><textarea id="sBody" style="min-height:160px"></textarea>
+    <label for="sCc">Cópia para (o seu email, opcional)</label><input id="sCc" type="email" inputmode="email">
+    <button class="btn" value="save">Guardar</button>
+  </form>
+</dialog>
+
+<script src="lib/pdf-lib.min.js"></script>
+<script src="lib/exifr.lite.umd.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const INF = [
+  {k:'49f-ped', art:'da alínea f) do n.º 1 do art.º 49.º', d:'sobre uma zona exclusivamente pedonal', l:'Zona pedonal (49.º f)'},
+  {k:'49f-pas', art:'da alínea f) do n.º 1 do art.º 49.º', d:'sobre o passeio', l:'Em cima do passeio (49.º f)'},
+  {k:'49f-cic', art:'da alínea f) do n.º 1 do art.º 49.º', d:'sobre uma pista de velocípedes (ciclovia)', l:'Ciclovia (49.º f)'},
+  {k:'49d', art:'da alínea d) do n.º 1 do art.º 49.º', d:'sobre/a menos de 5 m antes de uma passagem assinalada para a travessia de peões', l:'Passadeira, ou a menos de 5 m (49.º d)'},
+  {k:'49b', art:'da alínea b) do n.º 1 do art.º 49.º', d:'a menos de 5 m de um cruzamento/entroncamento', l:'Perto de cruzamento (49.º b)'},
+  {k:'49c', art:'da alínea c) do n.º 1 do art.º 49.º', d:'junto a uma paragem de transporte coletivo de passageiros, dentro da distância proibida', l:'Paragem de autocarro (49.º c)'},
+  {k:'49a', art:'da alínea a) do n.º 1 do art.º 49.º', d:'num local de visibilidade insuficiente', l:'Rotunda, ponte, má visibilidade (49.º a)'},
+  {k:'50b', art:'da alínea b) do n.º 1 do art.º 50.º', d:'em segunda fila', l:'Segunda fila (50.º b)'},
+  {k:'50c', art:'da alínea c) do n.º 1 do art.º 50.º', d:'a impedir o acesso de pessoas ou veículos a uma propriedade/garagem', l:'A tapar entrada/garagem (50.º c)'},
+  {k:'50f', art:'da alínea f) do n.º 1 do art.º 50.º', d:'num lugar reservado, mediante sinalização, ao estacionamento de determinados veículos', l:'Lugar reservado sinalizado (50.º f)'},
+  {k:'50a', art:'da alínea a) do n.º 1 do art.º 50.º', d:'a impedir o trânsito de veículos', l:'A impedir o trânsito (50.º a)'}
+];
+const S_KEY = 'denuncia.settings.v1', L_KEY = 'denuncia.last.v1';
+const load = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+let settings = load(S_KEY);
+let photoJpeg = null, photoDims = null, unsignedPdf = null, signedFile = null;
+
+$('dInf').innerHTML = INF.map(i => `<option value="${i.k}">${i.l}</option>`).join('');
+const last = load(L_KEY);
+if (last.inf) $('dInf').value = last.inf;
+const setDesc = () => { $('dDesc').value = INF.find(i => i.k === $('dInf').value).d; };
+setDesc();
+$('dInf').onchange = setDesc;
+
+// ---------- settings ----------
+const sFields = ['sName','sShort','sCC','sAddr','sTo1','sTo2','sEmail','sSubj','sBody','sCc'];
+const DEF = {sTo1:'Exmo. Senhor Comandante Distrital da', sTo2:'Polícia de Segurança Pública de Coimbra', sEmail:'cpcoimbra@psp.pt',
+  sSubj:'Denúncia de infração de trânsito por testemunha',
+  sBody:'Prezados senhores da Polícia Segurança Pública,\n\nVenho por este meio denunciar situações de infração de trânsito (estacionamento) de acordo com o n.º 1 do artigo 169.º- A do Código da Estrada.\nEnvio em anexo os documentos, devidamente preenchidos e assinados, necessários ao levantamento do auto, de acordo com o n.º 5 do artigo 170.º do Código da Estrada.\n\nMuito obrigado.\nCumprimentos,'};
+const cfg = k => settings[k] || DEF[k] || '';
+function openSettings(){ sFields.forEach(f => $(f).value = settings[f] ?? DEF[f] ?? ''); $('dlg').showModal(); }
+$('bSettings').onclick = openSettings;
+$('setForm').addEventListener('submit', () => {
+  sFields.forEach(f => settings[f] = $(f).value.trim());
+  save(S_KEY, settings); refreshTo();
+});
+function refreshTo(){ $('toLine').textContent = 'Destinatário: ' + (cfg('sEmail') || 'falta o email da polícia (em "Os meus dados")'); }
+refreshTo();
+if (!settings.sName) setTimeout(openSettings, 300);
+
+// ---------- step 1: photo ----------
+$('bPhoto').onclick = () => $('fPhoto').click();
+$('bGallery').onclick = () => $('fGallery').click();
+$('fPhoto').onchange = e => e.target.files[0] && onPhoto(e.target.files[0], true);
+$('fGallery').onchange = e => e.target.files[0] && onPhoto(e.target.files[0], false);
+
+const pad = n => String(n).padStart(2,'0');
+const setDT = d => { $('dDate').value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; $('dTime').value = `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+async function onPhoto(file, fresh){
+  const st = $('autoStatus'); st.innerHTML = 'A ler fotografia…';
+  const notes = [];
+  let exif = null;
+  try { exif = await exifr.parse(file, {gps:true, pick:['DateTimeOriginal','CreateDate','latitude','longitude','GPSLatitude','GPSLongitude','GPSLatitudeRef','GPSLongitudeRef']}); } catch {}
+  const when = exif?.DateTimeOriginal || exif?.CreateDate || (fresh ? new Date() : new Date(file.lastModified));
+  setDT(when instanceof Date ? when : new Date());
+  notes.push('data/hora ' + (exif?.DateTimeOriginal ? 'da foto' : 'atual'));
+  // compress for the PDF
+  try {
+    const bmp = await createImageBitmap(file, {imageOrientation:'from-image'});
+    const max = 1800, sc = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width*sc); c.height = Math.round(bmp.height*sc);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+    photoJpeg = new Uint8Array(await blob.arrayBuffer()); photoDims = {w:c.width, h:c.height};
+    $('shot').innerHTML = `<img alt="Fotografia do veículo" src="${URL.createObjectURL(blob)}">`;
+  } catch (err) { st.innerHTML = '<span class="errmsg">Não consegui ler a imagem.</span>'; return; }
+  st.innerHTML = notes.join(' · ') + ' · a procurar localização…';
+  let lat = exif?.latitude, lon = exif?.longitude, src = 'GPS da foto';
+  if (lat == null && fresh && navigator.geolocation) {
+    try {
+      const p = await new Promise((ok, ko) => navigator.geolocation.getCurrentPosition(ok, ko, {enableHighAccuracy:true, timeout:12000}));
+      lat = p.coords.latitude; lon = p.coords.longitude; src = 'GPS do telemóvel';
+    } catch {}
+  }
+  if (lat != null) {
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=pt&lat=${lat}&lon=${lon}`);
+      const a = (await r.json()).address || {};
+      $('dStreet').value = a.road || a.pedestrian || a.footway || a.square || '';
+      $('dDoor').value = a.house_number || '';
+      $('dCity').value = a.city || a.town || a.village || a.municipality || '';
+      notes.push('morada pelo ' + src + (a.house_number ? '' : ' (confirme o n.º de polícia)'));
+    } catch { notes.push('<span class="errmsg">sem morada automática</span>'); }
+  } else notes.push('<span class="errmsg">sem localização: escreva a rua</span>');
+  st.innerHTML = notes.join(' · ') + ' · a ler matrícula…';
+  readPlate(file).then(p => {
+    if (p) { $('dPlate').value = p; notes.push('matrícula lida: <b>' + p + '</b> (confirme)'); }
+    else notes.push('matrícula: escreva-a');
+    st.innerHTML = notes.join(' · ');
+  });
+}
+
+// Plate OCR (best effort, loads Tesseract on demand)
+let tessP = null;
+function loadTess(){ return tessP ||= new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
+const PLATE = /\b([A-Z]{2}|\d{2})[\s\-.·]?([A-Z]{2}|\d{2})[\s\-.·]?([A-Z]{2}|\d{2})\b/g;
+async function readPlate(file){
+  try {
+    await loadTess();
+    const {data} = await Tesseract.recognize(file, 'eng', {tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789- '});
+    const txt = (data.text || '').toUpperCase();
+    for (const m of txt.matchAll(PLATE)) {
+      const g = [m[1], m[2], m[3]];
+      const letters = g.filter(x => /[A-Z]/.test(x)).length;
+      if (letters >= 1 && letters <= 2) return g.join('-');
+    }
+  } catch {}
+  return '';
+}
+
+// ---------- step 2: PDF ----------
+function ptDate(iso){ const [y,m,d] = iso.split('-').map(Number); return `${d} de ${MONTHS[m-1]} de ${y}`; }
+
+function buildText(){
+  const s = settings, v = id => $(id).value.trim();
+  const inf = INF.find(i => i.k === $('dInf').value);
+  const vehicle = [['o veículo de matrícula '], [v('dPlate').toUpperCase(), 1]];
+  if (v('dMake')) vehicle.push([', e de marca '], [v('dMake'), 1]);
+  if (v('dModel')) vehicle.push([' e de modelo '], [v('dModel'), 1]);
+  const where = [[ptDate(v('dDate')), 1], [' pelas '], [v('dTime'), 1], [', na '], [`${v('dStreet')}${v('dCity') ? ', ' + v('dCity') : ''}`, 1]];
+  if (v('dDoor')) where.push([', aproximadamente junto ao '], ['N.º de Polícia ' + v('dDoor'), 1]);
+  return [
+    [['Eu, '], [s.sName, 1], [', com o '], ['Cartão de Cidadão', 1], [' com o número '], [s.sCC, 1], [' e com residência em '], [s.sAddr.replace(/\s*\n\s*/g, ', '), 1],
+     [', venho por este meio, ao abrigo do n.º 5 do artigo 170.º do Código da Estrada, fazer a seguinte denúncia de contraordenação para que Vs. Exas. levantem o auto respetivo de forma a sancionar o infrator.']],
+    [['Assim sendo, juro pela minha honra que a presente infração rodoviária é verídica, salientando ainda que ao abrigo do referido n.º 5 do artigo 170.º do Código da Estrada, a autoridade que tiver notícia por denúncia de contraordenação, levanta auto, não carecendo de presenciar tal contraordenação rodoviária, situação a que se aplica o n.º 1 do mesmo artigo.']],
+    'CITE',
+    [['No dia '], ...where, [`, encontrava-se estacionado ${v('dDesc')}, em violação ${inf.art} do Código da Estrada, `], ...vehicle,
+     [', como se pode comprovar através da fotografia apensa à presente denúncia eletrónica.']],
+    [['Refiro ainda que me encontro plenamente disponível para participar na qualidade de testemunha no processo que vier a ser instaurado com referência à presente missiva.']]
+  ];
+}
+const PAGE2 = [
+  'De salientar ainda que esta mensagem tem em anexo o meu certificado digital emitido pela Agência para a Modernização Administrativa, o que é equivalente, de acordo com a Lei, à minha presença nas instalações policiais.',
+  'Tenho pleno conhecimento de que a Autoridade Nacional de Segurança Rodoviária (ANSR) consigna que os agentes de autoridade, mediante denúncia de um cidadão, deverão levantar auto de contraordenação, tornando-se necessário recolher os elementos probatórios que sustentem formalmente os documentos de denúncia, conforme o n.º 3 do artigo 170.º do Código da Estrada (CE). Contudo, de acordo com o n.º 1 do artigo 169.º-A do Código da Estrada, introduzido pelo Decreto-Lei n.º 102-B/2020, os atos processuais podem ser praticados em suporte informático com aposição de assinatura digital qualificada, nomeadamente através do Cartão de Cidadão e da Chave Móvel Digital, o que se verifica no presente caso.',
+  'O n.º 2 do mesmo artigo 169.º-A do Código da Estrada refere que os atos processuais e documentos assinados nos termos do número anterior substituem e dispensam para quaisquer efeitos a assinatura autografada no processo em suporte de papel. Logo, considerando as instruções emanadas pela ANSR, o artigo 169.º-A do Código da Estrada introduzido pelo Decreto-Lei n.º 102-B/2020, e o facto desta mensagem estar assinada com recurso à Chave Móvel Digital, deverá V. Exa. proceder ao levantamento de auto de contraordenação, de acordo com o artigo 170.º do Código da Estrada, sem a necessidade de que eu me dirija presencialmente às instalações policiais as quais eu endereço esta denúncia.',
+  'É tudo quanto me cumpre levar ao vosso superior conhecimento para os efeitos tidos por convenientes.'
+];
+
+function para(page, segs, x, y, w, size, F, lh){
+  // segs: [[text, bold?]] -> justified lines
+  const words = [];
+  for (const [t, b] of segs) for (const [i, part] of String(t).split(/(\s+)/).entries()) {
+    if (!part) continue;
+    if (/^\s+$/.test(part)) { if (words.length) words[words.length-1].sp = true; continue; }
+    words.push({t:part, f: b ? F.b : F.r, sp:false});
+  }
+  const sw = F.r.widthOfTextAtSize(' ', size);
+  let line = [], lw = 0;
+  const flush = (last) => {
+    const total = line.reduce((a, q) => a + q.w, 0);
+    const gaps = line.slice(0, -1).filter(q => q.sp).length;
+    const extra = !last && gaps ? (w - total - gaps*sw) / gaps : 0;
+    let cx = x;
+    for (const q of line) { page.drawText(q.t, {x:cx, y, size, font:q.f}); cx += q.w + (q.sp ? sw + extra : 0); }
+    y -= lh; line = []; lw = 0;
+  };
+  for (const q of words) {
+    q.w = q.f.widthOfTextAtSize(q.t, size);
+    const add = (line.length && line[line.length-1].sp ? sw : 0) + q.w;
+    if (line.length && lw + add > w) flush(false);
+    lw += (line.length && line[line.length-1].sp ? sw : 0) + q.w; line.push(q);
+  }
+  if (line.length) flush(true);
+  return y;
+}
+
+async function makePdf(){
+  const {PDFDocument, StandardFonts, rgb} = PDFLib;
+  const doc = await PDFDocument.create();
+  doc.setTitle('Denúncia de Estacionamento'); doc.setAuthor(settings.sName); doc.setLanguage('pt-PT');
+  const F = {r: await doc.embedFont(StandardFonts.Helvetica), b: await doc.embedFont(StandardFonts.HelveticaBold)};
+  const W = 595.28, H = 841.89, M = 72, TW = W - 2*M, SZ = 10.5, LH = 15.5;
+  let p = doc.addPage([W, H]), y = H - 70;
+  for (const t of [settings.sTo1, settings.sTo2]) { if (t) { p.drawText(t, {x: W/2 + 20, y, size: SZ, font: F.r}); y -= LH; } }
+  y -= 44;
+  for (const blk of buildText()) {
+    if (blk === 'CITE') { p.drawText('Passo a citar:', {x:M, y, size:SZ, font:F.r}); p.drawLine({start:{x:M,y:y-2}, end:{x:M+F.r.widthOfTextAtSize('Passo a citar',SZ),y:y-2}, thickness:.6}); y -= LH + 8; continue; }
+    y = para(p, blk, M, y, TW, SZ, F, LH) - 8;
+  }
+  y -= 26; p.drawText('Atenciosamente,', {x:M, y, size:SZ, font:F.r});
+  y -= LH*2; p.drawText(settings.sShort || settings.sName, {x:M, y, size:SZ, font:F.r});
+  // page 2
+  p = doc.addPage([W, H]); y = H - 70;
+  const T = 'A FOTOGRAFIA EM FORMATO DIGITAL DO VEÍCULO EM INFRAÇÃO AO C.E.';
+  p.drawText(T, {x:(W - F.b.widthOfTextAtSize(T, 11))/2, y, size:11, font:F.b}); y -= 26;
+  const img = await doc.embedJpg(photoJpeg);
+  const maxW = TW, maxH = 330, sc = Math.min(maxW/photoDims.w, maxH/photoDims.h);
+  const iw = photoDims.w*sc, ih = photoDims.h*sc;
+  p.drawImage(img, {x:(W-iw)/2, y:y-ih, width:iw, height:ih}); y -= ih + 40;
+  for (const t of PAGE2) y = para(p, [[t]], M, y, TW, 9.5, F, 14) - 8;
+  return doc.save();
+}
+
+function fileBase(){ return `Denuncia_${($('dPlate').value||'veiculo').toUpperCase().replace(/[^A-Z0-9]+/g,'')}_${$('dDate').value}`; }
+
+$('bMake').onclick = async () => {
+  const st = $('makeStatus');
+  const miss = [];
+  if (!photoJpeg) miss.push('fotografia');
+  for (const [id, n] of [['dDate','data'],['dTime','hora'],['dStreet','rua'],['dPlate','matrícula']]) if (!$(id).value.trim()) miss.push(n);
+  for (const [k, n] of [['sName','nome'],['sCC','n.º do CC'],['sAddr','morada']]) if (!settings[k]) miss.push(n + ' (Os meus dados)');
+  if (miss.length) { st.innerHTML = '<span class="errmsg">Falta: ' + miss.join(', ') + '</span>'; return; }
+  st.textContent = 'A gerar…';
+  try {
+    unsignedPdf = new File([await makePdf()], fileBase() + '.pdf', {type:'application/pdf'});
+    save(L_KEY, {inf: $('dInf').value});
+    $('bSave').disabled = false; $('c2').classList.add('done');
+    st.innerHTML = '<span class="okmsg">PDF pronto.</span> Passe ao passo 3.';
+    $('c3').scrollIntoView({behavior:'smooth'});
+  } catch (e) { st.innerHTML = '<span class="errmsg">Erro a gerar o PDF: ' + String(e.message).replace(/[<&]/g,'') + '</span>'; }
+};
+
+// ---------- step 3: save + signed ----------
+function download(file){ const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); }
+$('bSave').onclick = async () => {
+  if (!unsignedPdf) return;
+  if (navigator.canShare?.({files:[unsignedPdf]})) { try { await navigator.share({files:[unsignedPdf], title: unsignedPdf.name}); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  download(unsignedPdf);
+};
+$('bSigned').onclick = () => $('fSigned').click();
+$('fSigned').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const txt = new TextDecoder('latin1').decode(new Uint8Array(await f.arrayBuffer()));
+  const signed = /\/ByteRange\s*\[/.test(txt) && /(adbe\.pkcs7|ETSI\.CAdES)/.test(txt);
+  let der = '';
+  for (const m of txt.matchAll(/\/Contents\s*<([0-9A-Fa-f\s]+)>/g)) der += m[1].replace(/\s/g,'').replace(/../g, h => String.fromCharCode(parseInt(h, 16)));
+  const cmd = /Chave M.{1,4}vel Digital|Cart.{1,4}o de Cidad/.test(txt + der);
+  signedFile = f;
+  $('signStatus').innerHTML = signed
+    ? `<span class="okmsg">Assinatura digital encontrada${cmd ? ' (Chave Móvel Digital / CC)' : ''}.</span> ${f.name.replace(/[<&]/g,'')}`
+    : '<span class="errmsg">Este PDF não parece estar assinado.</span> Pode enviar na mesma, mas a polícia pode exigir assinatura qualificada.';
+  if (signed) $('c3').classList.add('done');
+  $('bSend').disabled = false; refreshMail();
+  $('c4').scrollIntoView({behavior:'smooth'});
+};
+
+// ---------- step 4: send ----------
+function mail(){
+  return {subject: cfg('sSubj'), body: cfg('sBody') + '\n\n' + (settings.sShort || settings.sName || ''), to: cfg('sEmail')};
+}
+function refreshMail(){
+  const m = mail();
+  $('bMailto').href = `mailto:${encodeURIComponent(m.to)}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}${settings.sCc ? '&cc=' + encodeURIComponent(settings.sCc) : ''}`;
+}
+$('bSend').onclick = async () => {
+  const m = mail(), st = $('sendStatus'); refreshMail();
+  if (!m.to) { st.innerHTML = '<span class="errmsg">Falta o email da polícia em "Os meus dados".</span>'; return; }
+  try { await navigator.clipboard.writeText(m.to); } catch {}
+  if (signedFile && navigator.canShare?.({files:[signedFile]})) {
+    try {
+      await navigator.share({files:[signedFile], title:m.subject, text:m.body});
+      st.innerHTML = `Escolha a app <b>Mail</b>/<b>Gmail</b>. O endereço <b>${m.to.replace(/[<&]/g,'')}</b> foi copiado: cole-o no campo "Para" e envie.`;
+      return;
+    } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  location.href = $('bMailto').href;
+  st.textContent = 'Abri um email preenchido. Anexe o PDF assinado e envie.';
+};
+$('bCopy').onclick = async () => { const m = mail(); try { await navigator.clipboard.writeText(`${m.to}\n\n${m.subject}\n\n${m.body}`); $('sendStatus').textContent = 'Copiado.'; } catch { $('sendStatus').textContent = 'Não foi possível copiar.'; } };
+$('bNew').onclick = () => { if (true) location.reload(); };
+}
+</script>
+</body>
+</html>
