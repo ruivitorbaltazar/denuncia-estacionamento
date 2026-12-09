@@ -53,6 +53,15 @@ dialog form{padding:18px}
 dialog h2{margin:0 0 6px;font-size:19px}
 .hidden{display:none!important}
 details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
+.item{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px;background:var(--paper)}
+.item .top{display:flex;gap:12px;align-items:flex-start}
+.item .top img{width:110px;height:82px;object-fit:cover;border-radius:10px;flex:none;background:#0003}
+.item .top .meta{flex:1;font-size:14px;color:var(--mut)}
+.item .top .meta b{color:var(--ink);font-size:15px}
+.x{background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:10px;min-height:40px;min-width:40px;font-size:18px;cursor:pointer}
+.files{list-style:none;padding:0;margin:8px 0 0;font-size:14px}
+.files li{padding:6px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.btn.small{min-height:44px;font-size:15px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -62,51 +71,37 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
 </header>
 <main>
   <section class="card" id="c1">
-    <h2><span class="n">1</span>Fotografia</h2>
-    <div class="shot" id="shot">Ainda sem fotografia</div>
+    <h2><span class="n">1</span>Fotografias</h2>
     <input id="fPhoto" type="file" accept="image/*" capture="environment" class="hidden">
+    <input id="fGallery" type="file" accept="image/*,.heic,.heif" multiple class="hidden">
     <button class="btn" id="bPhoto" type="button">Tirar fotografia</button>
-    <button class="btn sec" id="bGallery" type="button">Escolher da galeria</button>
-    <input id="fGallery" type="file" accept="image/*" class="hidden">
-    <div class="status" id="autoStatus"></div>
+    <button class="btn sec" id="bGallery" type="button">Escolher fotos (uma ou várias)</button>
+    <button class="btn sec" id="bGPhotos" type="button">Google Fotos</button>
+    <a class="btn red hidden" id="aGPick" href="#" target="_blank" rel="noopener">Abrir Google Fotos e escolher</a>
+    <div class="status" id="gStatus"></div>
+    <p class="hint">Cada fotografia dá origem a uma denúncia (um PDF). Todas seguem no mesmo email.</p>
   </section>
 
   <section class="card" id="c2">
     <h2><span class="n">2</span>Confirmar dados</h2>
-    <div class="row">
-      <div><label for="dDate">Data</label><input id="dDate" type="date"></div>
-      <div><label for="dTime">Hora</label><input id="dTime" type="time"></div>
-    </div>
-    <label for="dStreet">Rua</label><input id="dStreet" autocomplete="off">
-    <button class="btn sec" id="bLoc" type="button">Usar a minha localização</button>
-    <div class="status" id="locStatus"></div>
-    <div class="row">
-      <div><label for="dDoor">Junto ao N.º de Polícia</label><input id="dDoor" inputmode="numeric" autocomplete="off"></div>
-      <div><label for="dCity">Localidade</label><input id="dCity" autocomplete="off"></div>
-    </div>
-    <label for="dPlate">Matrícula</label><input id="dPlate" autocapitalize="characters" placeholder="AA-00-AA" autocomplete="off">
-    <div class="row">
-      <div><label for="dMake">Marca</label><input id="dMake" autocomplete="off"></div>
-      <div><label for="dModel">Modelo</label><input id="dModel" autocomplete="off"></div>
-    </div>
-    <label for="dInf">Infração</label><select id="dInf"></select>
-    <label for="dDesc">Descrição (texto que aparece na denúncia)</label>
-    <textarea id="dDesc"></textarea>
-    <button class="btn" id="bMake" type="button">Gerar PDF</button>
+    <p class="hint" id="emptyHint">Ainda sem fotografias.</p>
+    <div id="items"></div>
+    <button class="btn" id="bMake" type="button" disabled>Gerar PDF</button>
     <div class="status" id="makeStatus"></div>
   </section>
 
   <section class="card" id="c3">
     <h2><span class="n">3</span>Assinar com a Chave Móvel Digital</h2>
     <ol class="steps">
-      <li>Guarde o PDF (botão abaixo). No telemóvel, escolha <b>Guardar em Ficheiros</b> ou abra-o diretamente na app <b>gov.pt</b>.</li>
-      <li>Assine na app gov.pt (Autenticação gov.pt → Assinar documentos) ou no site autenticacao.gov.pt. Coloque a assinatura visível no espaço por baixo do seu nome, na página 1.</li>
-      <li>Volte aqui e escolha o PDF assinado.</li>
+      <li>Guarde os PDFs (botão abaixo). No telemóvel, escolha <b>Guardar em Ficheiros</b> ou abra-os na app <b>gov.pt</b>.</li>
+      <li>Assine cada PDF na app gov.pt (Autenticação gov.pt → Assinar documentos) ou no site autenticacao.gov.pt. No computador, a aplicação Autenticação.gov aceita vários ficheiros de uma vez. Coloque a assinatura por baixo do seu nome, na página 1.</li>
+      <li>Volte aqui e escolha os PDFs assinados.</li>
     </ol>
     <button class="btn" id="bSave" type="button" disabled>Guardar / partilhar PDF</button>
     <a class="btn sec" href="https://www.autenticacao.gov.pt/" target="_blank" rel="noopener">Abrir autenticacao.gov.pt</a>
-    <input id="fSigned" type="file" accept="application/pdf,.pdf" class="hidden">
-    <button class="btn sec" id="bSigned" type="button">Escolher PDF assinado</button>
+    <input id="fSigned" type="file" accept="application/pdf,.pdf" multiple class="hidden">
+    <button class="btn sec" id="bSigned" type="button">Escolher PDFs assinados</button>
+    <ul class="files" id="signList"></ul>
     <div class="status" id="signStatus"></div>
   </section>
 
@@ -114,8 +109,8 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
     <h2><span class="n">4</span>Enviar</h2>
     <p class="hint" id="toLine">Destinatário: —</p>
     <button class="btn red" id="bSend" type="button" disabled>Enviar email</button>
-    <details><summary>Não abriu o email com o anexo?</summary>
-      <p class="hint">Alguns telemóveis não deixam anexar ficheiros a partir do browser. Nesse caso use o botão abaixo: abre um email já preenchido e só tem de anexar o PDF assinado (está na pasta onde o guardou).</p>
+    <details><summary>Não abriu o email com os anexos?</summary>
+      <p class="hint">Alguns telemóveis não deixam anexar ficheiros a partir do browser. Nesse caso use o botão abaixo: abre um email já preenchido e só tem de anexar os PDFs assinados (estão na pasta onde os guardou).</p>
       <a class="btn sec" id="bMailto" href="#">Abrir email sem anexo</a>
       <button class="btn sec" id="bCopy" type="button">Copiar endereço e texto</button>
     </details>
@@ -138,15 +133,18 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
     <label for="sSubj">Assunto do email</label><input id="sSubj">
     <label for="sBody">Texto do email (a assinatura com o seu nome é acrescentada no fim)</label><textarea id="sBody" style="min-height:160px"></textarea>
     <label for="sCc">Cópia para (o seu email, opcional)</label><input id="sCc" type="email" inputmode="email">
+    <label for="sGClient">Google Fotos: OAuth Client ID (opcional)</label><input id="sGClient" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off">
     <button class="btn" value="save">Guardar</button>
   </form>
 </dialog>
 
 <script src="lib/pdf-lib.min.js"></script>
-<script src="lib/exifr.lite.umd.js"></script>
+<script src="lib/exifr.full.umd.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const INF = [
   {k:'49f-ped', art:'da alínea f) do n.º 1 do art.º 49.º', d:'sobre uma zona exclusivamente pedonal', l:'Zona pedonal (49.º f)'},
@@ -165,132 +163,239 @@ const S_KEY = 'denuncia.settings.v1', L_KEY = 'denuncia.last.v1';
 const load = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let settings = load(S_KEY);
-let photoJpeg = null, photoDims = null, unsignedPdf = null, signedFile = null;
-
-$('dInf').innerHTML = INF.map(i => `<option value="${i.k}">${i.l}</option>`).join('');
 const last = load(L_KEY);
-if (last.inf) $('dInf').value = last.inf;
-const setDesc = () => { $('dDesc').value = INF.find(i => i.k === $('dInf').value).d; };
-setDesc();
-$('dInf').onchange = setDesc;
+let items = [], seq = 0, unsigned = [], signedFiles = [];
 
 // ---------- settings ----------
-const sFields = ['sName','sShort','sCC','sAddr','sTo1','sTo2','sEmail','sSubj','sBody','sCc'];
+const sFields = ['sName','sShort','sCC','sAddr','sTo1','sTo2','sEmail','sSubj','sBody','sCc','sGClient'];
 const DEF = {sTo1:'Exmo. Senhor Comandante Distrital da', sTo2:'Polícia de Segurança Pública de Coimbra', sEmail:'cpcoimbra@psp.pt',
   sSubj:'Denúncia de infração de trânsito por testemunha',
   sBody:'Prezados senhores da Polícia Segurança Pública,\n\nVenho por este meio denunciar situações de infração de trânsito (estacionamento) de acordo com o n.º 1 do artigo 169.º- A do Código da Estrada.\nEnvio em anexo os documentos, devidamente preenchidos e assinados, necessários ao levantamento do auto, de acordo com o n.º 5 do artigo 170.º do Código da Estrada.\n\nMuito obrigado.\nCumprimentos,'};
 const cfg = k => settings[k] || DEF[k] || '';
 function openSettings(){ sFields.forEach(f => $(f).value = settings[f] ?? DEF[f] ?? ''); $('dlg').showModal(); }
 $('bSettings').onclick = openSettings;
-$('setForm').addEventListener('submit', () => {
-  sFields.forEach(f => settings[f] = $(f).value.trim());
-  save(S_KEY, settings); refreshTo();
-});
+$('setForm').addEventListener('submit', () => { sFields.forEach(f => settings[f] = $(f).value.trim()); save(S_KEY, settings); refreshTo(); });
 function refreshTo(){ $('toLine').textContent = 'Destinatário: ' + (cfg('sEmail') || 'falta o email da polícia (em "Os meus dados")'); }
 refreshTo();
 if (!settings.sName) setTimeout(openSettings, 300);
 
-// ---------- step 1: photo ----------
-$('bPhoto').onclick = () => $('fPhoto').click();
-$('bGallery').onclick = () => $('fGallery').click();
-$('fPhoto').onchange = e => e.target.files[0] && onPhoto(e.target.files[0], true);
-$('fGallery').onchange = e => e.target.files[0] && onPhoto(e.target.files[0], false);
-
+// ---------- helpers ----------
 const pad = n => String(n).padStart(2,'0');
-const setDT = d => { $('dDate').value = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; $('dTime').value = `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const dParts = d => ({date:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`, time:`${pad(d.getHours())}:${pad(d.getMinutes())}`});
+const isHeic = f => /hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name || '');
+let heicP = null;
+const loadScript = src => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
+async function decode(file){
+  try { return await createImageBitmap(file, {imageOrientation:'from-image'}); }
+  catch (e) {
+    if (!isHeic(file)) throw e;
+    await (heicP ||= loadScript('lib/heic2any.min.js'));
+    const out = await heic2any({blob:file, toType:'image/jpeg', quality:0.9});
+    return createImageBitmap(Array.isArray(out) ? out[0] : out);
+  }
+}
+// Fallback for HEIC files exifr can't walk: find the embedded TIFF/Exif block and parse it directly
+async function heicExif(file){
+  try {
+    const b = new Uint8Array(await file.arrayBuffer());
+    for (let i = 0; i < b.length - 10; i++) {
+      if (b[i]===0x45 && b[i+1]===0x78 && b[i+2]===0x69 && b[i+3]===0x66 && b[i+4]===0 && b[i+5]===0 &&
+          ((b[i+6]===0x4D && b[i+7]===0x4D) || (b[i+6]===0x49 && b[i+7]===0x49))) {
+        const r = await exifr.parse(b.slice(i + 6));
+        if (r && !r.errors?.length) return r;
+      }
+    }
+  } catch {}
+  return null;
+}
+async function deviceGps(){
+  if (!navigator.geolocation) return null;
+  try { const p = await new Promise((ok, ko) => navigator.geolocation.getCurrentPosition(ok, ko, {enableHighAccuracy:true, timeout:15000, maximumAge:60000})); return [p.coords.latitude, p.coords.longitude]; }
+  catch { return null; }
+}
+let lastGeo = 0;
+async function geocode(lat, lon){
+  const wait = 1100 - (Date.now() - lastGeo); if (wait > 0) await sleep(wait); // Nominatim: max 1 request/second
+  lastGeo = Date.now();
+  const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=pt&lat=${lat}&lon=${lon}`);
+  if (!r.ok) throw new Error(r.status);
+  const a = (await r.json()).address || {};
+  return {street: a.road || a.pedestrian || a.footway || a.square || a.neighbourhood || '', door: a.house_number || '', city: a.city || a.town || a.village || a.municipality || ''};
+}
 
-async function onPhoto(file, fresh){
-  const st = $('autoStatus'); st.innerHTML = 'A ler fotografia…';
+// ---------- items ----------
+function addItem(){
+  const it = {id: ++seq, f:{date:'', time:'', street:'', door:'', city:'', plate:'', make:'', model:'', inf: last.inf || INF[0].k}, notes:[]};
+  it.f.desc = INF.find(i => i.k === it.f.inf).d;
+  items.push(it);
+  const el = document.createElement('div'); el.className = 'item'; el.id = 'it' + it.id;
+  const fid = k => `i${it.id}_${k}`;
+  el.innerHTML = `
+    <div class="top"><img alt="Fotografia ${it.id}"><div class="meta"><b>Denúncia ${items.length}</b><div class="st">A ler fotografia…</div></div><button class="x" type="button" aria-label="Remover">✕</button></div>
+    <div class="row"><div><label for="${fid('date')}">Data</label><input id="${fid('date')}" data-k="date" type="date"></div><div><label for="${fid('time')}">Hora</label><input id="${fid('time')}" data-k="time" type="time"></div></div>
+    <label for="${fid('street')}">Rua</label><input id="${fid('street')}" data-k="street" autocomplete="off">
+    <button class="btn sec small loc" type="button">Usar a minha localização atual</button>
+    <div class="row"><div><label for="${fid('door')}">Junto ao N.º de Polícia</label><input id="${fid('door')}" data-k="door" inputmode="numeric" autocomplete="off"></div><div><label for="${fid('city')}">Localidade</label><input id="${fid('city')}" data-k="city" autocomplete="off"></div></div>
+    <label for="${fid('plate')}">Matrícula</label><input id="${fid('plate')}" data-k="plate" autocapitalize="characters" placeholder="AA-00-AA" autocomplete="off">
+    <div class="row"><div><label for="${fid('make')}">Marca</label><input id="${fid('make')}" data-k="make" autocomplete="off"></div><div><label for="${fid('model')}">Modelo</label><input id="${fid('model')}" data-k="model" autocomplete="off"></div></div>
+    <label for="${fid('inf')}">Infração</label><select id="${fid('inf')}" data-k="inf">${INF.map(i => `<option value="${i.k}">${esc(i.l)}</option>`).join('')}</select>
+    <label for="${fid('desc')}">Descrição (texto que aparece na denúncia)</label><textarea id="${fid('desc')}" data-k="desc"></textarea>`;
+  $('items').appendChild(el);
+  it.el = el;
+  el.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; it.f[k] = e.target.value; if (k === 'inf') { it.f.desc = INF.find(i => i.k === it.f.inf).d; put(it, 'desc'); } invalidate(); });
+  el.querySelector('.x').onclick = () => { items = items.filter(x => x !== it); el.remove(); renumber(); invalidate(); };
+  el.querySelector('.loc').onclick = async () => {
+    status(it, 'A obter localização…');
+    const g = await deviceGps();
+    if (!g) return status(it, '<span class="errmsg">Sem acesso à localização.</span> Autorize-a para este site nas definições do browser.');
+    try { setAddr(it, await geocode(...g)); status(it, 'Morada pelo GPS do telemóvel.'); } catch { status(it, '<span class="errmsg">Não consegui obter a morada.</span>'); }
+  };
+  ['inf','desc'].forEach(k => put(it, k));
+  renumber();
+  return it;
+}
+function put(it, k){ const e = it.el.querySelector(`[data-k="${k}"]`); if (e) e.value = it.f[k] ?? ''; }
+function set(it, obj){ Object.assign(it.f, obj); Object.keys(obj).forEach(k => put(it, k)); }
+function setAddr(it, a){ set(it, a); }
+function status(it, html){ it.el.querySelector('.st').innerHTML = html; }
+function renumber(){
+  items.forEach((it, i) => it.el.querySelector('.meta b').textContent = 'Denúncia ' + (i + 1));
+  $('emptyHint').classList.toggle('hidden', items.length > 0);
+  $('bMake').disabled = !items.length;
+  $('bMake').textContent = items.length > 1 ? `Gerar ${items.length} PDFs` : 'Gerar PDF';
+}
+function invalidate(){ if (unsigned.length) { unsigned = []; $('bSave').disabled = true; $('makeStatus').textContent = 'Dados alterados: gere os PDFs de novo.'; } }
+
+async function processFile(file, opts = {}){
+  const it = addItem();
   const notes = [];
   let exif = null;
   try { exif = await exifr.parse(file); } catch {}
+  if (exif?.errors?.length && !exif.DateTimeOriginal) exif = null;
   if (exif && exif.latitude == null) { try { Object.assign(exif, await exifr.gps(file) || {}); } catch {} }
-  const when = exif?.DateTimeOriginal || exif?.CreateDate || (fresh ? new Date() : new Date(file.lastModified));
-  setDT(when instanceof Date ? when : new Date());
-  notes.push('data/hora ' + (exif?.DateTimeOriginal ? 'da foto' : 'atual'));
-  // compress for the PDF
+  if (!exif && isHeic(file)) exif = await heicExif(file);
+  const when = exif?.DateTimeOriginal || exif?.CreateDate || opts.when || (opts.fresh ? new Date() : new Date(file.lastModified || Date.now()));
+  set(it, dParts(when instanceof Date && !isNaN(when) ? when : new Date()));
+  notes.push(exif?.DateTimeOriginal ? 'data/hora da foto' : opts.when ? 'data/hora do Google Fotos' : '<span class="errmsg">confirme a data/hora</span>');
   try {
-    const bmp = await createImageBitmap(file, {imageOrientation:'from-image'});
+    const bmp = await decode(file);
     const max = 1800, sc = Math.min(1, max / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas'); c.width = Math.round(bmp.width*sc); c.height = Math.round(bmp.height*sc);
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
-    photoJpeg = new Uint8Array(await blob.arrayBuffer()); photoDims = {w:c.width, h:c.height};
-    $('shot').innerHTML = `<img alt="Fotografia do veículo" src="${URL.createObjectURL(blob)}">`;
-  } catch (err) { st.innerHTML = '<span class="errmsg">Não consegui ler a imagem.</span>'; return; }
-  st.innerHTML = notes.join(' · ') + ' · a procurar localização…';
+    it.jpeg = new Uint8Array(await blob.arrayBuffer()); it.dims = {w:c.width, h:c.height};
+    it.el.querySelector('img').src = URL.createObjectURL(blob);
+    it.ocrBlob = blob;
+  } catch (err) { status(it, '<span class="errmsg">Não consegui ler esta imagem.</span> Remova-a ou tente noutro formato.'); return it; }
+  status(it, notes.join(' · ') + ' · a procurar morada…');
   let lat = exif?.latitude, lon = exif?.longitude, src = 'GPS da foto';
-  if (lat == null && fresh) { const g = await deviceGps(); if (g) { [lat, lon] = g; src = 'GPS do telemóvel'; } }
-  if (lat != null) notes.push(await fillAddress(lat, lon, src));
-  else notes.push('<span class="errmsg">a foto não tem localização</span>: toque em "Usar a minha localização" ou escreva a rua');
-  st.innerHTML = notes.join(' · ') + ' · a ler matrícula…';
-  readPlate(file).then(p => {
-    if (p) { $('dPlate').value = p; notes.push('matrícula lida: <b>' + p + '</b> (confirme)'); }
-    else notes.push('matrícula: escreva-a');
-    st.innerHTML = notes.join(' · ');
-  });
+  if (lat == null && opts.fresh) { const g = await deviceGps(); if (g) { [lat, lon] = g; src = 'GPS do telemóvel'; } }
+  if (lat != null) {
+    try { const a = await geocode(lat, lon); setAddr(it, a); notes.push('morada pelo ' + src + (a.door ? '' : ' (confirme o n.º)')); }
+    catch { notes.push(`<span class="errmsg">morada não encontrada</span> (${lat.toFixed(5)}, ${lon.toFixed(5)})`); }
+  } else notes.push('<span class="errmsg">foto sem localização: escreva a rua</span>');
+  it.notes = notes;
+  status(it, notes.join(' · '));
+  return it;
 }
 
-async function deviceGps(){
-  if (!navigator.geolocation) return null;
-  try {
-    const p = await new Promise((ok, ko) => navigator.geolocation.getCurrentPosition(ok, ko, {enableHighAccuracy:true, timeout:15000, maximumAge:60000}));
-    return [p.coords.latitude, p.coords.longitude];
-  } catch { return null; }
+async function processMany(files, opts){
+  const list = [...files];
+  const done = [];
+  for (const f of list) done.push(await processFile(f, opts(f)));
+  // plate reading afterwards, one at a time (heavy)
+  for (const it of done) if (it.ocrBlob && !it.f.plate) {
+    status(it, it.notes.join(' · ') + ' · a ler matrícula…');
+    const p = await readPlate(it.ocrBlob);
+    if (p && !it.f.plate) { set(it, {plate:p}); it.notes.push('matrícula lida: <b>' + esc(p) + '</b> (confirme)'); }
+    else if (!it.f.plate) it.notes.push('matrícula: escreva-a');
+    status(it, it.notes.join(' · '));
+  }
 }
-async function fillAddress(lat, lon, src){
-  try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=pt&lat=${lat}&lon=${lon}`);
-    if (!r.ok) throw new Error(r.status);
-    const a = (await r.json()).address || {};
-    $('dStreet').value = a.road || a.pedestrian || a.footway || a.square || a.neighbourhood || '';
-    $('dDoor').value = a.house_number || '';
-    $('dCity').value = a.city || a.town || a.village || a.municipality || '';
-    return 'morada pelo ' + src + (a.house_number ? '' : ' (confirme o n.º de polícia)');
-  } catch { return `<span class="errmsg">não consegui obter a morada</span> (${lat.toFixed(5)}, ${lon.toFixed(5)})`; }
-}
-$('bLoc').onclick = async () => {
-  const st = $('locStatus'); st.textContent = 'A obter localização…';
-  const g = await deviceGps();
-  if (!g) { st.innerHTML = '<span class="errmsg">Sem acesso à localização.</span> Autorize a localização para este site nas definições do browser.'; return; }
-  st.innerHTML = await fillAddress(g[0], g[1], 'GPS do telemóvel');
-};
+
+$('bPhoto').onclick = () => $('fPhoto').click();
+$('bGallery').onclick = () => $('fGallery').click();
+$('fPhoto').onchange = e => { if (e.target.files.length) processMany(e.target.files, () => ({fresh:true})); e.target.value = ''; };
+$('fGallery').onchange = e => { if (e.target.files.length) processMany(e.target.files, () => ({})); e.target.value = ''; };
 
 // Plate OCR (best effort, loads Tesseract on demand)
 let tessP = null;
-function loadTess(){ return tessP ||= new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; s.onload = ok; s.onerror = ko; document.head.appendChild(s); }); }
 const PLATE = /\b([A-Z]{2}|\d{2})[\s\-.·]?([A-Z]{2}|\d{2})[\s\-.·]?([A-Z]{2}|\d{2})\b/g;
-async function readPlate(file){
+async function readPlate(blob){
   try {
-    await loadTess();
-    const {data} = await Tesseract.recognize(file, 'eng', {tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789- '});
-    const txt = (data.text || '').toUpperCase();
-    for (const m of txt.matchAll(PLATE)) {
-      const g = [m[1], m[2], m[3]];
-      const letters = g.filter(x => /[A-Z]/.test(x)).length;
+    await (tessP ||= loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'));
+    const {data} = await Tesseract.recognize(blob, 'eng', {tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789- '});
+    for (const m of (data.text || '').toUpperCase().matchAll(PLATE)) {
+      const g = [m[1], m[2], m[3]], letters = g.filter(x => /[A-Z]/.test(x)).length;
       if (letters >= 1 && letters <= 2) return g.join('-');
     }
   } catch {}
   return '';
 }
 
-// ---------- step 2: PDF ----------
-function ptDate(iso){ const [y,m,d] = iso.split('-').map(Number); return `${d} de ${MONTHS[m-1]} de ${y}`; }
+// ---------- Google Photos (Picker API) ----------
+const GP = 'https://photospicker.googleapis.com/v1';
+let gToken = null, gTokenExp = 0, gsiP = null;
+async function getToken(){
+  if (gToken && Date.now() < gTokenExp) return gToken;
+  await (gsiP ||= loadScript('https://accounts.google.com/gsi/client'));
+  return new Promise((ok, ko) => {
+    const tc = google.accounts.oauth2.initTokenClient({client_id: cfg('sGClient'), scope:'https://www.googleapis.com/auth/photospicker.mediaitems.readonly',
+      callback: r => { if (r.error) return ko(new Error(r.error)); gToken = r.access_token; gTokenExp = Date.now() + (r.expires_in - 60) * 1000; ok(gToken); },
+      error_callback: e => ko(new Error(e.type || 'popup'))});
+    tc.requestAccessToken();
+  });
+}
+const gfetch = async (url, init = {}) => { const r = await fetch(url, {...init, headers:{...(init.headers||{}), Authorization:'Bearer ' + gToken}}); if (!r.ok) throw new Error('Google ' + r.status); return r; };
+$('bGPhotos').onclick = async () => {
+  const st = $('gStatus');
+  if (!cfg('sGClient')) { st.innerHTML = 'Para ligar ao Google Fotos, cole o seu <b>OAuth Client ID</b> em "Os meus dados" (ver instruções no README do projeto). No Android, "Escolher fotos" também mostra as fotos do Google Fotos.'; return; }
+  try {
+    st.textContent = 'A ligar à sua conta Google…';
+    await getToken();
+    const s = await (await gfetch(GP + '/sessions', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})).json();
+    const a = $('aGPick'); a.href = s.pickerUri; a.classList.remove('hidden');
+    st.textContent = 'Toque no botão vermelho, escolha as fotos no Google Fotos e carregue em Concluído. Depois volte a esta página.';
+    const every = (parseFloat(s.pollingConfig?.pollInterval) || 5) * 1000, until = Date.now() + 25 * 60000;
+    let sess = s;
+    while (!sess.mediaItemsSet && Date.now() < until) { await sleep(every); sess = await (await gfetch(`${GP}/sessions/${s.id}`)).json(); }
+    a.classList.add('hidden');
+    if (!sess.mediaItemsSet) { st.textContent = 'Tempo esgotado. Tente de novo.'; return; }
+    st.textContent = 'A descarregar fotos do Google Fotos…';
+    const picked = []; let page = '';
+    do {
+      const j = await (await gfetch(`${GP}/mediaItems?sessionId=${encodeURIComponent(s.id)}&pageSize=100${page ? '&pageToken=' + encodeURIComponent(page) : ''}`)).json();
+      picked.push(...(j.mediaItems || [])); page = j.nextPageToken;
+    } while (page);
+    const files = [], when = new Map();
+    for (const m of picked) {
+      if (!/^image\//.test(m.mediaFile?.mimeType || '')) continue;
+      const b = await (await gfetch(m.mediaFile.baseUrl + '=d')).blob();
+      const f = new File([b], m.mediaFile.filename || `foto_${m.id}.jpg`, {type: m.mediaFile.mimeType});
+      files.push(f); if (m.createTime) when.set(f, new Date(m.createTime));
+    }
+    gfetch(`${GP}/sessions/${s.id}`, {method:'DELETE'}).catch(() => {});
+    st.textContent = `${files.length} foto(s) importadas. O Google Fotos remove a localização das fotos, por isso confirme a rua de cada uma.`;
+    processMany(files, f => ({when: when.get(f)}));
+  } catch (e) { $('aGPick').classList.add('hidden'); st.innerHTML = '<span class="errmsg">Não foi possível usar o Google Fotos:</span> ' + esc(e.message); }
+};
 
-function buildText(){
-  const s = settings, v = id => $(id).value.trim();
-  const inf = INF.find(i => i.k === $('dInf').value);
-  const vehicle = [['o veículo de matrícula '], [v('dPlate').toUpperCase(), 1]];
-  if (v('dMake')) vehicle.push([', e de marca '], [v('dMake'), 1]);
-  if (v('dModel')) vehicle.push([' e de modelo '], [v('dModel'), 1]);
-  const where = [[ptDate(v('dDate')), 1], [' pelas '], [v('dTime'), 1], [', na '], [`${v('dStreet')}${v('dCity') ? ', ' + v('dCity') : ''}`, 1]];
-  if (v('dDoor')) where.push([', aproximadamente junto ao '], ['N.º de Polícia ' + v('dDoor'), 1]);
+// ---------- PDF ----------
+function ptDate(iso){ const [y,m,d] = iso.split('-').map(Number); return `${d} de ${MONTHS[m-1]} de ${y}`; }
+function buildText(it){
+  const s = settings, v = k => String(it.f[k] || '').trim();
+  const inf = INF.find(i => i.k === it.f.inf) || INF[0];
+  const vehicle = [['o veículo de matrícula '], [v('plate').toUpperCase(), 1]];
+  if (v('make')) vehicle.push([', e de marca '], [v('make'), 1]);
+  if (v('model')) vehicle.push([' e de modelo '], [v('model'), 1]);
+  const where = [[ptDate(v('date')), 1], [' pelas '], [v('time'), 1], [', na '], [`${v('street')}${v('city') ? ', ' + v('city') : ''}`, 1]];
+  if (v('door')) where.push([', aproximadamente junto ao '], ['N.º de Polícia ' + v('door'), 1]);
   return [
     [['Eu, '], [s.sName, 1], [', com o '], ['Cartão de Cidadão', 1], [' com o número '], [s.sCC, 1], [' e com residência em '], [s.sAddr.replace(/\s*\n\s*/g, ', '), 1],
      [', venho por este meio, ao abrigo do n.º 5 do artigo 170.º do Código da Estrada, fazer a seguinte denúncia de contraordenação para que Vs. Exas. levantem o auto respetivo de forma a sancionar o infrator.']],
     [['Assim sendo, juro pela minha honra que a presente infração rodoviária é verídica, salientando ainda que ao abrigo do referido n.º 5 do artigo 170.º do Código da Estrada, a autoridade que tiver notícia por denúncia de contraordenação, levanta auto, não carecendo de presenciar tal contraordenação rodoviária, situação a que se aplica o n.º 1 do mesmo artigo.']],
     'CITE',
-    [['No dia '], ...where, [`, encontrava-se estacionado ${v('dDesc')}, em violação ${inf.art} do Código da Estrada, `], ...vehicle,
+    [['No dia '], ...where, [`, encontrava-se estacionado ${v('desc')}, em violação ${inf.art} do Código da Estrada, `], ...vehicle,
      [', como se pode comprovar através da fotografia apensa à presente denúncia eletrónica.']],
     [['Refiro ainda que me encontro plenamente disponível para participar na qualidade de testemunha no processo que vier a ser instaurado com referência à presente missiva.']]
   ];
@@ -330,100 +435,113 @@ function para(page, segs, x, y, w, size, F, lh){
   return y;
 }
 
-async function makePdf(){
-  const {PDFDocument, StandardFonts, rgb} = PDFLib;
+async function makePdf(it){
+  const {PDFDocument, StandardFonts} = PDFLib;
   const doc = await PDFDocument.create();
   doc.setTitle('Denúncia de Estacionamento'); doc.setAuthor(settings.sName); doc.setLanguage('pt-PT');
   const F = {r: await doc.embedFont(StandardFonts.Helvetica), b: await doc.embedFont(StandardFonts.HelveticaBold)};
   const W = 595.28, H = 841.89, M = 72, TW = W - 2*M, SZ = 10.5, LH = 15.5;
   let p = doc.addPage([W, H]), y = H - 70;
-  for (const t of [settings.sTo1, settings.sTo2]) { if (t) { p.drawText(t, {x: W/2 + 20, y, size: SZ, font: F.r}); y -= LH; } }
+  for (const t of [settings.sTo1 || DEF.sTo1, settings.sTo2 || DEF.sTo2]) { if (t) { p.drawText(t, {x: W/2 + 20, y, size: SZ, font: F.r}); y -= LH; } }
   y -= 44;
-  for (const blk of buildText()) {
+  for (const blk of buildText(it)) {
     if (blk === 'CITE') { p.drawText('Passo a citar:', {x:M, y, size:SZ, font:F.r}); p.drawLine({start:{x:M,y:y-2}, end:{x:M+F.r.widthOfTextAtSize('Passo a citar',SZ),y:y-2}, thickness:.6}); y -= LH + 8; continue; }
     y = para(p, blk, M, y, TW, SZ, F, LH) - 8;
   }
   y -= 26; p.drawText('Atenciosamente,', {x:M, y, size:SZ, font:F.r});
   y -= LH*2; p.drawText(settings.sShort || settings.sName, {x:M, y, size:SZ, font:F.r});
-  // page 2
   p = doc.addPage([W, H]); y = H - 70;
   const T = 'A FOTOGRAFIA EM FORMATO DIGITAL DO VEÍCULO EM INFRAÇÃO AO C.E.';
   p.drawText(T, {x:(W - F.b.widthOfTextAtSize(T, 11))/2, y, size:11, font:F.b}); y -= 26;
-  const img = await doc.embedJpg(photoJpeg);
-  const maxW = TW, maxH = 330, sc = Math.min(maxW/photoDims.w, maxH/photoDims.h);
-  const iw = photoDims.w*sc, ih = photoDims.h*sc;
+  const img = await doc.embedJpg(it.jpeg);
+  const sc = Math.min(TW/it.dims.w, 330/it.dims.h), iw = it.dims.w*sc, ih = it.dims.h*sc;
   p.drawImage(img, {x:(W-iw)/2, y:y-ih, width:iw, height:ih}); y -= ih + 40;
   for (const t of PAGE2) y = para(p, [[t]], M, y, TW, 9.5, F, 14) - 8;
   return doc.save();
 }
 
-function fileBase(){ return `Denuncia_${($('dPlate').value||'veiculo').toUpperCase().replace(/[^A-Z0-9]+/g,'')}_${$('dDate').value}`; }
-
 $('bMake').onclick = async () => {
-  const st = $('makeStatus');
-  const miss = [];
-  if (!photoJpeg) miss.push('fotografia');
-  for (const [id, n] of [['dDate','data'],['dTime','hora'],['dStreet','rua'],['dPlate','matrícula']]) if (!$(id).value.trim()) miss.push(n);
+  const st = $('makeStatus'), miss = [];
   for (const [k, n] of [['sName','nome'],['sCC','n.º do CC'],['sAddr','morada']]) if (!settings[k]) miss.push(n + ' (Os meus dados)');
-  if (miss.length) { st.innerHTML = '<span class="errmsg">Falta: ' + miss.join(', ') + '</span>'; return; }
+  items.forEach((it, i) => {
+    const m = [];
+    if (!it.jpeg) m.push('fotografia');
+    for (const [k, n] of [['date','data'],['time','hora'],['street','rua'],['plate','matrícula']]) if (!String(it.f[k]||'').trim()) m.push(n);
+    if (m.length) miss.push(`Denúncia ${i+1}: ${m.join(', ')}`);
+  });
+  if (miss.length) { st.innerHTML = '<span class="errmsg">Falta:</span><br>' + miss.map(esc).join('<br>'); return; }
   st.textContent = 'A gerar…';
   try {
-    unsignedPdf = new File([await makePdf()], fileBase() + '.pdf', {type:'application/pdf'});
-    save(L_KEY, {inf: $('dInf').value});
-    $('bSave').disabled = false; $('c2').classList.add('done');
-    st.innerHTML = '<span class="okmsg">PDF pronto.</span> Passe ao passo 3.';
+    unsigned = []; const names = new Set();
+    for (const it of items) {
+      let base = `Denuncia_${it.f.plate.toUpperCase().replace(/[^A-Z0-9]+/g,'')}_${it.f.date}`, name = base, n = 2;
+      while (names.has(name)) name = `${base}_${n++}`;
+      names.add(name);
+      unsigned.push(new File([await makePdf(it)], name + '.pdf', {type:'application/pdf'}));
+    }
+    save(L_KEY, {inf: items[items.length-1].f.inf});
+    $('bSave').disabled = false; $('bSave').textContent = unsigned.length > 1 ? `Guardar / partilhar ${unsigned.length} PDFs` : 'Guardar / partilhar PDF';
+    $('c2').classList.add('done');
+    st.innerHTML = `<span class="okmsg">${unsigned.length > 1 ? unsigned.length + ' PDFs prontos' : 'PDF pronto'}.</span> Passe ao passo 3.`;
     $('c3').scrollIntoView({behavior:'smooth'});
-  } catch (e) { st.innerHTML = '<span class="errmsg">Erro a gerar o PDF: ' + String(e.message).replace(/[<&]/g,'') + '</span>'; }
+  } catch (e) { st.innerHTML = '<span class="errmsg">Erro a gerar o PDF:</span> ' + esc(e.message); }
 };
 
-// ---------- step 3: save + signed ----------
-function download(file){ const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); }
+// ---------- step 3 ----------
+async function download(files){ for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); await sleep(400); } }
 $('bSave').onclick = async () => {
-  if (!unsignedPdf) return;
-  if (navigator.canShare?.({files:[unsignedPdf]})) { try { await navigator.share({files:[unsignedPdf], title: unsignedPdf.name}); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  download(unsignedPdf);
+  if (!unsigned.length) return;
+  if (navigator.canShare?.({files:unsigned})) { try { await navigator.share({files:unsigned}); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  download(unsigned);
 };
 $('bSigned').onclick = () => $('fSigned').click();
-$('fSigned').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
+async function checkSig(f){
   const txt = new TextDecoder('latin1').decode(new Uint8Array(await f.arrayBuffer()));
   const signed = /\/ByteRange\s*\[/.test(txt) && /(adbe\.pkcs7|ETSI\.CAdES)/.test(txt);
   let der = '';
   for (const m of txt.matchAll(/\/Contents\s*<([0-9A-Fa-f\s]+)>/g)) der += m[1].replace(/\s/g,'').replace(/../g, h => String.fromCharCode(parseInt(h, 16)));
-  const cmd = /Chave M.{1,4}vel Digital|Cart.{1,4}o de Cidad/.test(txt + der);
-  signedFile = f;
-  $('signStatus').innerHTML = signed
-    ? `<span class="okmsg">Assinatura digital encontrada${cmd ? ' (Chave Móvel Digital / CC)' : ''}.</span> ${f.name.replace(/[<&]/g,'')}`
-    : '<span class="errmsg">Este PDF não parece estar assinado.</span> Pode enviar na mesma, mas a polícia pode exigir assinatura qualificada.';
-  if (signed) $('c3').classList.add('done');
+  return {signed, cmd: /Chave M.{1,4}vel Digital|Cart.{1,4}o de Cidad/.test(txt + der)};
+}
+$('fSigned').onchange = async e => {
+  const fs = [...e.target.files]; if (!fs.length) return;
+  for (const f of fs) if (!signedFiles.some(x => x.name === f.name && x.size === f.size)) signedFiles.push(f);
+  e.target.value = '';
+  let ok = 0; const rows = [];
+  for (const f of signedFiles) {
+    const r = await checkSig(f); if (r.signed) ok++;
+    rows.push(`<li>${r.signed ? '<span class="okmsg">Assinado' + (r.cmd ? ' (CMD/CC)' : '') + '</span>' : '<span class="errmsg">Sem assinatura</span>'} · ${esc(f.name)}</li>`);
+  }
+  $('signList').innerHTML = rows.join('');
+  $('signStatus').innerHTML = ok === signedFiles.length ? `<span class="okmsg">${ok} de ${signedFiles.length} assinados.</span>` : `<span class="errmsg">${signedFiles.length - ok} sem assinatura.</span> A polícia pode exigir assinatura qualificada.`;
+  if (unsigned.length && signedFiles.length < unsigned.length) $('signStatus').innerHTML += ` Faltam ${unsigned.length - signedFiles.length} dos ${unsigned.length} PDFs gerados (pode escolher mais).`;
+  if (ok === signedFiles.length) $('c3').classList.add('done');
   $('bSend').disabled = false; refreshMail();
   $('c4').scrollIntoView({behavior:'smooth'});
 };
 
-// ---------- step 4: send ----------
-function mail(){
-  return {subject: cfg('sSubj'), body: cfg('sBody') + '\n\n' + (settings.sShort || settings.sName || ''), to: cfg('sEmail')};
-}
+// ---------- step 4 ----------
+function mail(){ return {subject: cfg('sSubj'), body: cfg('sBody') + '\n\n' + (settings.sShort || settings.sName || ''), to: cfg('sEmail')}; }
 function refreshMail(){
   const m = mail();
   $('bMailto').href = `mailto:${encodeURIComponent(m.to)}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}${settings.sCc ? '&cc=' + encodeURIComponent(settings.sCc) : ''}`;
 }
+refreshMail();
 $('bSend').onclick = async () => {
   const m = mail(), st = $('sendStatus'); refreshMail();
   if (!m.to) { st.innerHTML = '<span class="errmsg">Falta o email da polícia em "Os meus dados".</span>'; return; }
   try { await navigator.clipboard.writeText(m.to); } catch {}
-  if (signedFile && navigator.canShare?.({files:[signedFile]})) {
+  if (signedFiles.length && navigator.canShare?.({files:signedFiles})) {
     try {
-      await navigator.share({files:[signedFile], title:m.subject, text:m.body});
-      st.innerHTML = `Escolha a app <b>Mail</b>/<b>Gmail</b>. O endereço <b>${m.to.replace(/[<&]/g,'')}</b> foi copiado: cole-o no campo "Para" e envie.`;
+      await navigator.share({files:signedFiles, title:m.subject, text:m.body});
+      st.innerHTML = `Escolha a app <b>Mail</b>/<b>Gmail</b>. O endereço <b>${esc(m.to)}</b> foi copiado: cole-o no campo "Para" e envie.`;
       return;
     } catch (e) { if (e.name === 'AbortError') return; }
   }
   location.href = $('bMailto').href;
-  st.textContent = 'Abri um email preenchido. Anexe o PDF assinado e envie.';
+  st.textContent = 'Abri um email preenchido. Anexe os PDFs assinados e envie.';
 };
 $('bCopy').onclick = async () => { const m = mail(); try { await navigator.clipboard.writeText(`${m.to}\n\n${m.subject}\n\n${m.body}`); $('sendStatus').textContent = 'Copiado.'; } catch { $('sendStatus').textContent = 'Não foi possível copiar.'; } };
-$('bNew').onclick = () => { if (true) location.reload(); };
+$('bNew').onclick = () => location.reload();
 }
 </script>
 </body>

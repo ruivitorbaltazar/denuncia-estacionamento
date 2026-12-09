@@ -1,7 +1,21 @@
 # Denúncia de Estacionamento (web app)
 
-Static phone web app: photo -> auto-filled complaint PDF (template art. 170.º n.º 5 CE) -> sign with Chave Móvel Digital (gov.pt app or autenticacao.gov.pt) -> email to police.
+Phone web app: photos -> one complaint PDF per photo (art. 170.º n.º 5 CE template) -> sign with Chave Móvel Digital (gov.pt app, autenticacao.gov.pt, or the Autenticação.gov desktop app for many files at once) -> one email to the police with all signed PDFs.
 
-- Personal data is stored only in the phone's localStorage ("Os meus dados").
-- Host the folder on any HTTPS static host (GitHub Pages, Netlify, Cloudflare Pages). HTTPS is required for GPS and the share sheet.
-- Uses OpenStreetMap Nominatim for street lookup and Tesseract.js (loaded from jsDelivr on demand) for best-effort plate reading.
+Live: https://ruivitorbaltazar.github.io/denuncia-estacionamento/
+
+- Personal data stays in the phone's localStorage ("Os meus dados"). Nothing is uploaded except reverse-geocoding coordinates to OpenStreetMap Nominatim.
+- Reads JPEG and HEIC (HEIC converted in the browser with heic2any), with EXIF date and GPS.
+- Plate reading is best effort (Tesseract.js, loaded from jsDelivr on demand). Always check it.
+
+## Google Photos (optional, one-time setup)
+
+Google only lets apps open your Google Photos through the Picker API with your own OAuth client ID:
+
+1. Go to https://console.cloud.google.com/ and create a project (e.g. "denuncia").
+2. APIs & Services -> Library -> enable **Google Photos Picker API**.
+3. APIs & Services -> OAuth consent screen: User type **External**, fill app name and your email, add scope `.../auth/photospicker.mediaitems.readonly`, and add your Google account under **Test users**.
+4. APIs & Services -> Credentials -> Create credentials -> **OAuth client ID** -> Web application. Under **Authorized JavaScript origins** add `https://ruivitorbaltazar.github.io`.
+5. Copy the Client ID (`...apps.googleusercontent.com`) into the app: "Os meus dados" -> "Google Fotos: OAuth Client ID".
+
+Note: Google Photos removes GPS location from downloaded photos, so the street must be typed (or use "Usar a minha localização atual"). On Android, "Escolher fotos" already shows Google Photos in the system picker, and those files usually keep their location.
