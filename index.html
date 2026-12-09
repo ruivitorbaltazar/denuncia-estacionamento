@@ -118,7 +118,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
     <div class="status" id="sendStatus"></div>
     <button class="btn sec" id="bNew" type="button">Nova denúncia</button>
   </section>
-  <p class="hint" style="text-align:center">Versão 2026-12-09 16:45</p>
+  <p class="hint" style="text-align:center">Versão 2026-12-09 16:55</p>
 </main>
 
 <dialog id="dlg">
@@ -329,14 +329,13 @@ async function processFile(file, opts = {}){
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
     it.jpeg = new Uint8Array(await blob.arrayBuffer()); it.dims = {w:c.width, h:c.height};
     it.el.querySelector('img').src = URL.createObjectURL(blob);
-    it.ocrBlob = blob;
   } catch (err) { status(it, '<span class="errmsg">Não consegui ler esta imagem.</span> Remova-a ou tente noutro formato.'); return it; }
   status(it, notes.join(' · ') + ' · a procurar morada…');
   let lat = exif?.latitude, lon = exif?.longitude, src = 'GPS da foto';
   if (lat == null && opts.fresh) { const g = await deviceGps(); if (g) { [lat, lon] = g; src = 'GPS do telemóvel'; } }
   if (lat != null) {
     notes.push(await locate(it, lat, lon, src));
-  } else notes.push('<span class="errmsg">esta foto não tem GPS gravado</span>' + (/iPhone|iPad/.test(navigator.userAgent) ? ' (no iPhone, ao escolher fotos toque em "Opções" e ative "Localização")' : '') + ': toque em "Usar a minha localização atual" ou escreva a rua');
+  } else notes.push('<span class="errmsg">esta foto não tem GPS gravado</span>' + (/iPhone|iPad/.test(navigator.userAgent) ? ' (no iPhone, ao escolher fotos toque em "Opções" e ative "Localização")' : /Macintosh/.test(navigator.userAgent) ? ' (no Mac, a janela "Fotos" do seletor remove a localização: arraste o ficheiro original do Finder ou exporte da app Fotos com "Incluir informação de localização")' : '') + ': toque em "Usar a minha localização atual" ou escreva a rua');
   it.notes = notes;
   status(it, notes.join(' · '));
   return it;
@@ -346,35 +345,12 @@ async function processMany(files, opts){
   const list = [...files];
   const done = [];
   for (const f of list) done.push(await processFile(f, opts(f)));
-  // plate reading afterwards, one at a time (heavy)
-  for (const it of done) if (it.ocrBlob && !it.f.plate) {
-    status(it, it.notes.join(' · ') + ' · a ler matrícula…');
-    const p = await readPlate(it.ocrBlob);
-    if (p && !it.f.plate) { set(it, {plate:p}); it.notes.push('matrícula lida: <b>' + esc(p) + '</b> (confirme)'); }
-    else if (!it.f.plate) it.notes.push('matrícula: escreva-a');
-    status(it, it.notes.join(' · '));
-  }
 }
 
 $('bPhoto').onclick = () => $('fPhoto').click();
 $('bGallery').onclick = () => $('fGallery').click();
 $('fPhoto').onchange = e => { if (e.target.files.length) processMany(e.target.files, () => ({fresh:true})); e.target.value = ''; };
 $('fGallery').onchange = e => { if (e.target.files.length) processMany(e.target.files, () => ({})); e.target.value = ''; };
-
-// Plate OCR (best effort, loads Tesseract on demand)
-let tessP = null;
-const PLATE = /\b([A-Z]{2}|\d{2})[\s\-.·]?([A-Z]{2}|\d{2})[\s\-.·]?([A-Z]{2}|\d{2})\b/g;
-async function readPlate(blob){
-  try {
-    await (tessP ||= loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'));
-    const {data} = await Tesseract.recognize(blob, 'eng', {tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789- '});
-    for (const m of (data.text || '').toUpperCase().matchAll(PLATE)) {
-      const g = [m[1], m[2], m[3]], letters = g.filter(x => /[A-Z]/.test(x)).length;
-      if (letters >= 1 && letters <= 2) return g.join('-');
-    }
-  } catch {}
-  return '';
-}
 
 // ---------- Google Photos (Picker API) ----------
 const GP = 'https://photospicker.googleapis.com/v1';
