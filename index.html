@@ -64,6 +64,16 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;min-height:40px;padding:4px 12px;font:inherit;font-size:14px;cursor:pointer}.chip.on{border-color:var(--nav);box-shadow:inset 0 0 0 1px var(--nav)}
 .success{margin-top:12px;padding:16px;border-radius:14px;background:light-dark(#e6f4ec,#12301f);border:2px solid var(--ok)}.success h3{margin:0 0 6px;color:var(--ok);font-size:19px}.success p{margin:4px 0}
 .btn.small{min-height:44px;font-size:15px;margin-top:6px}
+.tipw{position:relative;margin-left:auto;flex:none;font-weight:400}
+.tip{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--mut);background:transparent;color:var(--mut);font:italic 700 15px Georgia,serif;cursor:pointer;display:grid;place-items:center;padding:0}
+.tip[aria-expanded="true"]{background:var(--nav);border-color:var(--nav);color:#fff}
+.tipbox{display:none;position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:min(330px,calc(100vw - 48px));background:var(--ink);color:var(--paper);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.45;box-shadow:0 8px 24px #0004;text-align:left}
+.tipbox a{color:inherit}.tipbox ol{margin:4px 0 0;padding-left:18px}.tipbox li{margin:3px 0}.tipbox p{margin:0 0 6px}.tipbox p:last-child{margin:0}.tipbox .errmsg{color:#ff8a84}
+.tipw.open .tipbox{display:block}
+@media (hover:hover){.tipw:hover .tipbox{display:block}}
+.item .top .meta .head{display:flex;align-items:center;gap:8px}.item .top .meta .head .tipw{margin-left:0}
+.st:empty{display:none}
+html.touch .desk,html:not(.touch) .mob{display:none!important}
 </style>
 </head>
 <body>
@@ -73,17 +83,15 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
 </header>
 <main>
   <section class="card" id="c1">
-    <h2><span class="n">1</span>Fotografias</h2>
+    <h2><span class="n">1</span>Fotografias<span class="tipw"><button class="tip" type="button" aria-label="Ajuda" aria-expanded="false">i</button><span class="tipbox" role="note"><p>Cada fotografia dá origem a uma denúncia (um PDF). Todas seguem no mesmo email.</p><p>No computador, também pode arrastar fotos para esta página.</p></span></span></h2>
     <input id="fPhoto" type="file" accept="image/*" capture="environment" class="hidden">
     <input id="fGallery" type="file" accept="image/*,.heic,.heif" multiple class="hidden">
     <button class="btn" id="bPhoto" type="button">Tirar fotografia</button>
     <button class="btn sec" id="bGallery" type="button">Escolher fotos (uma ou várias)</button>
-    <p class="hint">No computador, também pode arrastar fotos para esta página.</p>
-    <p class="hint">Cada fotografia dá origem a uma denúncia (um PDF). Todas seguem no mesmo email.</p>
   </section>
 
   <section class="card" id="c2">
-    <h2><span class="n">2</span>Confirmar dados</h2>
+    <h2><span class="n">2</span>Confirmar dados<span class="tipw"><button class="tip" type="button" aria-label="Ajuda" aria-expanded="false">i</button><span class="tipbox" role="note"><p>Confirme os dados de cada fotografia. A data, a morada e a matrícula são preenchidas automaticamente quando possível, mas verifique-as sempre.</p><p>O <b>i</b> de cada denúncia mostra o que foi lido da fotografia.</p></span></span></h2>
     <p class="hint" id="emptyHint">Ainda sem fotografias.</p>
     <div id="items"></div>
     <button class="btn" id="bMake" type="button" disabled>Gerar PDF</button>
@@ -91,25 +99,19 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
   </section>
 
   <section class="card" id="c3">
-    <h2><span class="n">3</span>Assinar com a Chave Móvel Digital</h2>
-    <details open><summary><b>No computador: assinar todos de uma vez</b> (aplicação Autenticação.gov)</summary>
-    <ol class="steps">
-      <li>Descarregue o ZIP com todos os PDFs e abra-o (fica uma pasta com os PDFs).</li>
-      <li>Abra a aplicação <b>Autenticação.gov</b> (<a href="https://www.autenticacao.gov.pt/web/guest/cc-aplicacao" target="_blank" rel="noopener">instalar</a>) → <b>Assinatura</b> → <b>Adicionar ficheiros</b> e selecione todos os PDFs da pasta.</li>
-      <li>Ative a assinatura visível e coloque-a na página 1, por baixo do seu nome. Escolha <b>Chave Móvel Digital</b> e carregue em <b>Assinar</b>.</li>
-      <li>Escolha a pasta onde guardar, introduza o PIN de assinatura e o código SMS.</li>
-      <li>Arraste os PDFs assinados para esta página (ou use o botão "Escolher PDFs assinados"). A app associa cada um à sua denúncia.</li>
-    </ol>
-    <button class="btn" id="bZip" type="button" disabled>Descarregar todos (ZIP)</button>
-    </details>
-    <details><summary><b>No telemóvel: um a um</b> (app gov.pt ou site)</summary>
-    <ol class="steps">
-      <li>Guarde os PDFs (Guardar em Ficheiros) ou abra-os na app <b>gov.pt</b> → Assinar documentos.</li>
-      <li>Assine cada um, com a assinatura na página 1 por baixo do seu nome, e volte aqui com os PDFs assinados.</li>
-    </ol>
-    <button class="btn" id="bSave" type="button" disabled>Guardar / partilhar PDF</button>
-    <a class="btn sec" href="https://frtend.reg.cmd.autenticacao.gov.pt/Ama.Registry.Frontend/Processes/DigitalSignature/DocumentSigning.aspx" target="_blank" rel="noopener">Assinar no site autenticacao.gov.pt</a>
-    </details>
+    <h2><span class="n">3</span>Assinar com a Chave Móvel Digital<span class="tipw"><button class="tip" type="button" aria-label="Ajuda" aria-expanded="false">i</button><span class="tipbox" role="note"><span class="desk"><p><b>Assinar todos de uma vez</b> (aplicação Autenticação.gov):</p><ol>
+<li>Descarregue o ZIP e abra-o (fica uma pasta com os PDFs).</li>
+<li>Abra a aplicação <b>Autenticação.gov</b> (<a href="https://www.autenticacao.gov.pt/web/guest/cc-aplicacao" target="_blank" rel="noopener">instalar</a>) → <b>Assinatura</b> → <b>Adicionar ficheiros</b> e selecione todos os PDFs.</li>
+<li>Ative a assinatura visível na página 1, por baixo do seu nome. Escolha <b>Chave Móvel Digital</b> → <b>Assinar</b>.</li>
+<li>Escolha a pasta, introduza o PIN de assinatura e o código SMS.</li>
+<li>Arraste os PDFs assinados para esta página. A app associa cada um à sua denúncia.</li></ol></span>
+<span class="mob"><p><b>Assinar um a um</b> (app gov.pt ou site):</p><ol>
+<li>Guarde os PDFs (Guardar em Ficheiros) ou abra-os na app <b>gov.pt</b> → Assinar documentos.</li>
+<li>Assine cada um, com a assinatura na página 1 por baixo do seu nome.</li>
+<li>Volte aqui e escolha os PDFs assinados.</li></ol></span></span></span></h2>
+    <button class="btn desk" id="bZip" type="button" disabled>Descarregar todos (ZIP)</button>
+    <button class="btn mob" id="bSave" type="button" disabled>Guardar / partilhar PDF</button>
+    <a class="btn sec mob" href="https://frtend.reg.cmd.autenticacao.gov.pt/Ama.Registry.Frontend/Processes/DigitalSignature/DocumentSigning.aspx" target="_blank" rel="noopener">Assinar no site autenticacao.gov.pt</a>
     <input id="fSigned" type="file" accept="application/pdf,.pdf" multiple class="hidden">
     <button class="btn sec" id="bSigned" type="button">Escolher PDFs assinados</button>
     <ul class="files" id="signList"></ul>
@@ -117,15 +119,14 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
   </section>
 
   <section class="card" id="c4">
-    <h2><span class="n">4</span>Enviar</h2>
-    <p class="hint" id="toLine">Destinatário: —</p>
-    <p class="hint hidden" id="noClient">Para enviar, cole o seu Google OAuth Client ID em "Os meus dados" (instruções no README).</p>
+    <h2><span class="n">4</span>Enviar<span class="tipw"><button class="tip" type="button" aria-label="Ajuda" aria-expanded="false">i</button><span class="tipbox" role="note"><p id="toLine">Destinatário: —</p><p>Os PDFs assinados seguem em anexo, a partir da sua conta Gmail. A app pede confirmação antes de enviar, e o email fica em "Enviados".</p></span></span></h2>
+    <p class="hint hidden" id="noClient">Falta o Google OAuth Client ID em "Os meus dados".</p>
     <button class="btn red" id="bApiSend" type="button" disabled>Enviar pela minha conta Gmail</button>
     <div class="status" id="sendStatus"></div>
     <div class="success hidden" id="sentBox"></div>
     <button class="btn sec" id="bNew" type="button">Nova denúncia</button>
   </section>
-  <p class="hint" style="text-align:center">Versão 2026-12-09 20:15</p>
+  <p class="hint" style="text-align:center">Versão 2026-12-09 20:30</p>
 </main>
 
 <datalist id="makes"><option value="Audi"><option value="BMW"><option value="Citroën"><option value="Dacia"><option value="Fiat"><option value="Ford"><option value="Honda"><option value="Hyundai"><option value="Kia"><option value="Mazda"><option value="Mercedes-Benz"><option value="Mini"><option value="Mitsubishi"><option value="Nissan"><option value="Opel"><option value="Peugeot"><option value="Renault"><option value="Seat"><option value="Skoda"><option value="Smart"><option value="Tesla"><option value="Toyota"><option value="Volkswagen"><option value="Volvo"></datalist>
@@ -168,6 +169,14 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
 <script>
 {
 const $ = id => document.getElementById(id);
+if (matchMedia('(pointer: coarse)').matches) document.documentElement.classList.add('touch');
+// Info tooltips: hover on desktop, tap to open/close on touch, Esc or tap elsewhere closes.
+document.addEventListener('click', e => {
+  const b = e.target.closest('.tip'), w = b?.parentElement;
+  document.querySelectorAll('.tipw.open').forEach(o => { if (o !== w) { o.classList.remove('open'); o.firstElementChild.setAttribute('aria-expanded', 'false'); } });
+  if (b) { e.preventDefault(); e.stopPropagation(); const on = w.classList.toggle('open'); b.setAttribute('aria-expanded', on); }
+}, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.tipw.open').forEach(o => { o.classList.remove('open'); o.firstElementChild.setAttribute('aria-expanded', 'false'); }); });
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -340,7 +349,7 @@ function addItem(){
   const el = document.createElement('div'); el.className = 'item'; el.id = 'it' + it.id;
   const fid = k => `i${it.id}_${k}`;
   el.innerHTML = `
-    <div class="top"><img alt="Fotografia ${it.id}"><div class="meta"><b>Denúncia ${items.length}</b><div class="st">A ler fotografia…</div></div><button class="x" type="button" aria-label="Remover">✕</button></div>
+    <div class="top"><img alt="Fotografia ${it.id}"><div class="meta"><div class="head"><b>Denúncia ${items.length}</b><span class="tipw"><button class="tip" type="button" aria-label="Ajuda" aria-expanded="false">i</button><span class="tipbox" role="note" data-notes>A ler fotografia…</span></span></div><div class="st">A ler fotografia…</div></div><button class="x" type="button" aria-label="Remover">✕</button></div>
     <div class="row"><div><label for="${fid('date')}">Data</label><input id="${fid('date')}" data-k="date" type="date"></div><div><label for="${fid('time')}">Hora</label><input id="${fid('time')}" data-k="time" type="time"></div></div>
     <label for="${fid('street')}">Rua</label><input id="${fid('street')}" data-k="street" autocomplete="off">
     <div class="chips"></div>
@@ -371,7 +380,14 @@ function addItem(){
 function put(it, k){ const e = it.el.querySelector(`[data-k="${k}"]`); if (e) e.value = it.f[k] ?? ''; }
 function set(it, obj){ Object.assign(it.f, obj); Object.keys(obj).forEach(k => put(it, k)); }
 function setAddr(it, a){ set(it, a); }
-function status(it, html){ it.el.querySelector('.st').innerHTML = html; }
+function status(it, html){
+  it.el.querySelector('[data-notes]').innerHTML = html;
+  // Inline: only problems, or what is in progress. Details stay in the "i" tooltip.
+  const d = document.createElement('div'); d.innerHTML = html;
+  const errs = [...d.querySelectorAll('.errmsg')].map(e => e.textContent.replace(/[:.]\s*$/, ''));
+  const last = d.textContent.split(' · ').pop().trim();
+  it.el.querySelector('.st').innerHTML = errs.length ? '<span class="errmsg">⚠ ' + esc(errs.join(' · ')) + '</span>' : /…$/.test(last) ? esc(last) : '';
+}
 function renumber(){
   items.forEach((it, i) => it.el.querySelector('.meta b').textContent = 'Denúncia ' + (i + 1));
   $('emptyHint').classList.toggle('hidden', items.length > 0);
