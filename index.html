@@ -119,10 +119,15 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
     <div class="status" id="sendStatus"></div>
     <button class="btn sec" id="bNew" type="button">Nova denúncia</button>
   </section>
-  <p class="hint" style="text-align:center">Versão 2026-12-09 18:05</p>
+  <p class="hint" style="text-align:center">Versão 2026-12-09 18:30</p>
 </main>
 
 <datalist id="makes"><option value="Audi"><option value="BMW"><option value="Citroën"><option value="Dacia"><option value="Fiat"><option value="Ford"><option value="Honda"><option value="Hyundai"><option value="Kia"><option value="Mazda"><option value="Mercedes-Benz"><option value="Mini"><option value="Mitsubishi"><option value="Nissan"><option value="Opel"><option value="Peugeot"><option value="Renault"><option value="Seat"><option value="Skoda"><option value="Smart"><option value="Tesla"><option value="Toyota"><option value="Volkswagen"><option value="Volvo"></datalist>
+<dialog id="mapDlg"><form method="dialog" style="padding:12px">
+  <h2 style="margin:4px 4px 8px">Toque onde está o carro</h2>
+  <div id="map" style="height:60vh;border-radius:12px"></div>
+  <button class="btn sec" value="cancel">Cancelar</button>
+</form></dialog>
 <dialog id="dlg">
   <form method="dialog" id="setForm">
     <h2>Os meus dados</h2>
@@ -258,6 +263,7 @@ function chips(it, near){
   box.onclick = e => { const b = e.target.closest('.chip'); if (!b) return; const n = near[+b.dataset.i]; set(it, {street:n.street, door:n.door, ...(n.city ? {city:n.city} : {})}); box.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); };
 }
 async function locate(it, lat, lon, src){
+  it.lat = lat; it.lon = lon;
   let a = null, err = '';
   try { a = await geocode(lat, lon); } catch (e) { err = String(e.message || e); }
   const box = it.el.querySelector('.chips');
@@ -272,6 +278,48 @@ async function locate(it, lat, lon, src){
   return `morada pelo ${src}: ${esc(a.street)}${a.door ? ' ' + esc(a.door) : ' (confirme o n.º)'}`;
 }
 
+// ---------- map picker & recent addresses ----------
+const R_KEY = 'denuncia.recent.v1';
+const recent = () => { const r = load(R_KEY); return Array.isArray(r.list) ? r.list : []; };
+function remember(list){
+  const cur = recent();
+  for (const a of list) {
+    if (!a.street) continue;
+    const k = a.street + '|' + (a.door || '');
+    const i = cur.findIndex(x => x.street + '|' + (x.door || '') === k); if (i >= 0) cur.splice(i, 1);
+    cur.unshift(a);
+  }
+  save(R_KEY, {list: cur.slice(0, 8)});
+}
+function recentChips(it){
+  const list = recent(); if (!list.length) return;
+  const box = it.el.querySelector('.chips');
+  box.innerHTML = '<span class="hint" style="width:100%;margin:0">Recentes:</span>' + list.map((a, i) => `<button type="button" class="chip" data-i="${i}">${esc(a.street)} ${esc(a.door || '')}</button>`).join('');
+  box.onclick = e => { const b = e.target.closest('.chip'); if (!b) return; const a = list[+b.dataset.i]; set(it, {street:a.street, door:a.door || '', city:a.city || ''}); it.lat = a.lat; it.lon = a.lon; box.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); if (!box.querySelector('.chip:not([data-i])')) offerAll(it); };
+}
+function offerAll(it){
+  const others = items.filter(x => x !== it && !String(x.f.street || '').trim());
+  if (!others.length) return;
+  const box = it.el.querySelector('.chips');
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = `Usar esta morada nas outras ${others.length} fotos sem morada`;
+  b.onclick = e => { e.stopPropagation(); for (const x of others) { set(x, {street:it.f.street, door:it.f.door, city:it.f.city}); x.lat = it.lat; x.lon = it.lon; status(x, x.notes.concat('morada copiada da denúncia ' + (items.indexOf(it) + 1)).join(' · ')); } b.remove(); };
+  box.appendChild(b);
+}
+let leafP = null, map = null, mapCb = null;
+async function pickOnMap(it){
+  await (leafP ||= (() => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'lib/leaflet/leaflet.css'; document.head.appendChild(l); return loadScript('lib/leaflet/leaflet.js'); })());
+  $('mapDlg').showModal();
+  const r0 = recent()[0];
+  const c = it.lat != null ? [it.lat, it.lon] : r0?.lat != null ? [r0.lat, r0.lon] : [40.2033, -8.4103];
+  if (!map) {
+    map = L.map('map').setView(c, 18);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'© OpenStreetMap'}).addTo(map);
+    map.on('click', e => { const cb = mapCb; mapCb = null; $('mapDlg').close(); if (cb) cb(e.latlng.lat, e.latlng.lng); });
+  } else map.setView(c, 18);
+  setTimeout(() => map.invalidateSize(), 50);
+  mapCb = async (lat, lon) => { status(it, 'A procurar a morada…'); status(it, await locate(it, lat, lon, 'mapa')); offerAll(it); };
+}
+
 // ---------- items ----------
 function addItem(){
   const it = {id: ++seq, f:{date:'', time:'', street:'', door:'', city:'', plate:'', make:'', model:'', inf: last.inf || INF[0].k}, notes:[]};
@@ -284,7 +332,7 @@ function addItem(){
     <div class="row"><div><label for="${fid('date')}">Data</label><input id="${fid('date')}" data-k="date" type="date"></div><div><label for="${fid('time')}">Hora</label><input id="${fid('time')}" data-k="time" type="time"></div></div>
     <label for="${fid('street')}">Rua</label><input id="${fid('street')}" data-k="street" autocomplete="off">
     <div class="chips"></div>
-    <button class="btn sec small loc" type="button">Usar a minha localização atual</button>
+    <div class="row"><button class="btn sec small map" type="button">Escolher no mapa</button><button class="btn sec small loc" type="button">Usar localização atual</button></div>
     <button class="btn sec small ai hidden" type="button">Analisar com Claude</button>
     <div class="row"><div><label for="${fid('door')}">Junto ao N.º de Polícia</label><input id="${fid('door')}" data-k="door" inputmode="numeric" autocomplete="off"></div><div><label for="${fid('city')}">Localidade</label><input id="${fid('city')}" data-k="city" autocomplete="off"></div></div>
     <label for="${fid('plate')}">Matrícula</label><input id="${fid('plate')}" data-k="plate" autocapitalize="characters" placeholder="AA-00-AA" autocomplete="off">
@@ -295,6 +343,7 @@ function addItem(){
   it.el = el;
   el.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; it.f[k] = e.target.value; if (k === 'inf') { it.f.desc = INF.find(i => i.k === it.f.inf).d; put(it, 'desc'); } invalidate(); });
   el.querySelector('.x').onclick = () => { items = items.filter(x => x !== it); el.remove(); renumber(); invalidate(); };
+  el.querySelector('.map').onclick = () => pickOnMap(it);
   el.querySelector('.loc').onclick = async () => {
     status(it, 'A obter localização…');
     const g = await deviceGps();
@@ -341,10 +390,11 @@ async function processFile(file, opts = {}){
   } catch (err) { status(it, '<span class="errmsg">Não consegui ler esta imagem.</span> Remova-a ou tente noutro formato.'); return it; }
   status(it, notes.join(' · ') + ' · a procurar morada…');
   let lat = exif?.latitude, lon = exif?.longitude, src = 'GPS da foto';
-  if (lat == null && opts.fresh) { const g = await deviceGps(); if (g) { [lat, lon] = g; src = 'GPS do telemóvel'; } }
+  const recentShot = when instanceof Date && Math.abs(Date.now() - when) < 30 * 60000;
+  if (lat == null && (opts.fresh || recentShot)) { const g = await deviceGps(); if (g) { [lat, lon] = g; src = opts.fresh ? 'GPS do telemóvel' : 'GPS do telemóvel (foto tirada há pouco)'; } }
   if (lat != null) {
     notes.push(await locate(it, lat, lon, src));
-  } else notes.push('<span class="errmsg">esta foto não tem GPS gravado</span>' + (/iPhone|iPad/.test(navigator.userAgent) ? ' (no iPhone, ao escolher fotos toque em "Opções" e ative "Localização")' : /Macintosh/.test(navigator.userAgent) ? ' (no Mac, a janela "Fotos" do seletor remove a localização: arraste o ficheiro original do Finder ou exporte da app Fotos com "Incluir informação de localização")' : '') + ': toque em "Usar a minha localização atual" ou escreva a rua');
+  } else { notes.push('<span class="errmsg">foto sem localização</span>' + (opts.when ? ' (o Google Fotos remove-a)' : '') + ': escolha no mapa, numa morada recente, ou escreva a rua'); recentChips(it); }
   it.notes = notes;
   status(it, notes.join(' · '));
   return it;
@@ -602,6 +652,7 @@ $('bMake').onclick = async () => {
       unsigned.push(new File([await makePdf(it)], name + '.pdf', {type:'application/pdf'}));
     }
     save(L_KEY, {inf: items[items.length-1].f.inf});
+    remember(items.map(it => ({street:it.f.street, door:it.f.door, city:it.f.city, lat:it.lat, lon:it.lon})));
     $('bSave').disabled = false; $('bSave').textContent = unsigned.length > 1 ? `Guardar / partilhar ${unsigned.length} PDFs` : 'Guardar / partilhar PDF';
     $('c2').classList.add('done');
     st.innerHTML = `<span class="okmsg">${unsigned.length > 1 ? unsigned.length + ' PDFs prontos' : 'PDF pronto'}.</span> Passe ao passo 3.`;
