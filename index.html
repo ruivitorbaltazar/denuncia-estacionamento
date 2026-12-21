@@ -16,27 +16,29 @@ PICTURE: the photo itself is the hero once taken.
 COLOUR and TYPE: PSP navy #0f3d5e, white paper, signal red accent; system sans.
 LAYOUT: one column, big tap targets, sticky action bar.
 */
-:root{color-scheme:light dark;--bg:light-dark(#eef2f5,#0d1419);--paper:light-dark(#fff,#16212a);--ink:light-dark(#10202c,#e7eef3);--mut:light-dark(#5b6b77,#93a4b1);--nav:#0f3d5e;--acc:#d6312b;--ok:#1d7a46;--line:light-dark(#d5dde3,#2a3a46)}
+:root{color-scheme:light dark;--bg:light-dark(#eef2f5,#0d1419);--paper:light-dark(#fff,#16212a);--ink:light-dark(#10202c,#e7eef3);--mut:light-dark(#4a5a66,#a3b4c1);--nav:#0f3d5e;--pri:#1767b8;--tint:light-dark(#e3effb,#17324a);--acc:#e0342c;--ok:#1d8a4e;--line:light-dark(#c9d4dd,#2f4150)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
-header{background:var(--nav);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 18px 14px;display:flex;align-items:center;gap:12px}
-header h1{font-size:19px;margin:0;flex:1;line-height:1.2}
-header button{background:transparent;color:#fff;border:1px solid #ffffff55;border-radius:10px;min-height:40px;padding:0 12px;font-size:15px}
+header{background:linear-gradient(135deg,#0f3d5e,#1767b8);box-shadow:0 2px 12px #0f3d5e40;color:#fff;padding:calc(14px + env(safe-area-inset-top)) 18px 14px;display:flex;align-items:center;gap:12px}
+header h1{font-size:20px;letter-spacing:-.01em;margin:0;flex:1;line-height:1.2}
+header button{background:#ffffff22;color:#fff;border:1px solid #ffffff66;font-weight:600;border-radius:10px;min-height:40px;padding:0 12px;font-size:15px}
 main{max-width:640px;margin:0 auto;padding:14px}
-.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
-.card h2{font-size:17px;margin:0 0 10px;display:flex;gap:10px;align-items:center}
-.n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--nav);color:#fff;font-size:14px;flex:none}
-.done .n{background:var(--ok)}
-label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
-input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px}
+.card{background:var(--paper);border:1px solid var(--line);border-top:4px solid var(--pri);border-radius:18px;padding:16px;margin-bottom:16px;box-shadow:0 4px 16px light-dark(#0f3d5e14,#0006)}
+.card.done{border-top-color:var(--ok)}
+.card h2{font-size:19px;letter-spacing:-.01em;margin:0 0 10px;display:flex;gap:10px;align-items:center}
+.n{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#1767b8,#0f3d5e);color:#fff;font-size:15px;font-weight:700;flex:none;box-shadow:0 2px 6px #1767b855}
+.done .n{background:var(--ok);box-shadow:0 2px 6px #1d8a4e55}
+label{display:block;font-size:14px;font-weight:600;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--paper);border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px}
 textarea{min-height:80px;resize:vertical}
 input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid #3b8fd0;outline-offset:1px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border:0;border-radius:12px;background:var(--nav);color:#fff;font-family:inherit;font-weight:600;font-size:17px;line-height:1.2;padding:0 16px;text-decoration:none;margin-top:10px;cursor:pointer}
-.btn.sec{background:transparent;color:var(--nav);border:2px solid var(--nav)}
-:root[data-dark] .btn.sec{color:#9cc8ea;border-color:#9cc8ea}
-.btn.red{background:var(--acc)}
-.btn[disabled]{opacity:.45}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border:0;border-radius:14px;background:linear-gradient(135deg,#1f7ad6,#1257a0);box-shadow:0 4px 12px #1767b84d;color:#fff;font-family:inherit;font-weight:600;font-size:17px;line-height:1.2;padding:0 16px;text-decoration:none;margin-top:10px;cursor:pointer}
+.btn.sec{background:var(--tint);color:var(--pri);border:1.5px solid light-dark(#b9d4ef,#2e5a82);box-shadow:none}
+@media (prefers-color-scheme:dark){.btn.sec{color:#9cc8ea}}
+.btn.red{background:linear-gradient(135deg,#ef4a3f,#c62820);box-shadow:0 4px 12px #e0342c4d}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.4;box-shadow:none}
 .shot{position:relative;border-radius:12px;overflow:hidden;background:#0003;aspect-ratio:4/3;display:grid;place-items:center;color:var(--mut)}
 .shot img{width:100%;height:100%;object-fit:cover}
 .hint{font-size:14px;color:var(--mut);margin:6px 0 0}
@@ -52,8 +54,11 @@ dialog::backdrop{background:#0008}
 dialog form{padding:18px}
 dialog h2{margin:0 0 6px;font-size:19px}
 .hidden{display:none!important}
+.tabs{display:flex;gap:4px;margin:12px 0 4px;padding:4px;background:var(--bg);border-radius:12px;position:sticky;top:0;z-index:5}
+.tabs button{flex:1;min-height:42px;border:0;border-radius:9px;background:transparent;color:var(--mut);font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--paper);color:var(--pri);box-shadow:0 1px 4px #0002}
 details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
-.item{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px;background:var(--paper)}
+.item{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px;background:var(--bg)}
 .item .top{display:flex;gap:12px;align-items:flex-start}
 .item .top img{width:110px;height:82px;object-fit:cover;border-radius:10px;flex:none;background:#0003}
 .item .top .meta{flex:1;font-size:14px;color:var(--mut)}
@@ -86,15 +91,15 @@ html.touch .desk,html:not(.touch) .mob,html.touch #bNew:not(.show){display:none!
     <h2><span class="n">1</span>Fotografias<span class="tipw"><button class="tip" type="button" aria-label="Ajuda" aria-expanded="false">i</button><span class="tipbox" role="note"><p>Cada fotografia dá origem a uma denúncia (um PDF). Todas seguem no mesmo email.</p><p>No computador, também pode arrastar fotos para esta página.</p></span></span></h2>
     <input id="fPhoto" type="file" accept="image/*" capture="environment" class="hidden">
     <input id="fGallery" type="file" accept="image/*,.heic,.heif" multiple class="hidden">
-    <button class="btn" id="bPhoto" type="button">Tirar fotografia</button>
-    <button class="btn sec" id="bGallery" type="button">Escolher fotos (uma ou várias)</button>
+    <button class="btn" id="bPhoto" type="button">📷 Tirar fotografia</button>
+    <button class="btn sec" id="bGallery" type="button">🖼️ Escolher fotos (uma ou várias)</button>
   </section>
 
   <section class="card" id="c2">
     <h2><span class="n">2</span>Confirmar dados<span class="tipw"><button class="tip" type="button" aria-label="Ajuda" aria-expanded="false">i</button><span class="tipbox" role="note"><p>Confirme os dados de cada fotografia. A data, a morada e a matrícula são preenchidas automaticamente quando possível, mas verifique-as sempre.</p><p>O <b>i</b> de cada denúncia mostra o que foi lido da fotografia.</p></span></span></h2>
     <p class="hint" id="emptyHint">Ainda sem fotografias.</p>
     <div id="items"></div>
-    <button class="btn" id="bMake" type="button" disabled>Gerar PDF</button>
+    <button class="btn" id="bMake" type="button" disabled>📄 <span class="desk">Gerar PDF</span><span class="mob">Criar e guardar PDF</span></button>
     <div class="status" id="makeStatus"></div>
     <button class="btn sec small mob hidden" id="bSave" type="button">Guardar outra vez</button>
   </section>
@@ -112,7 +117,7 @@ html.touch .desk,html:not(.touch) .mob,html.touch #bNew:not(.show){display:none!
 <li>Volte aqui e escolha os PDFs assinados.</li></ol></span></span></span></h2>
     <button class="btn desk" id="bZip" type="button" disabled>Descarregar todos (ZIP)</button>
     <input id="fSigned" type="file" accept="application/pdf,.pdf" multiple class="hidden">
-    <button class="btn sec" id="bSigned" type="button"><span class="desk">Escolher PDFs assinados</span><span class="mob">Escolher PDFs assinados (Transferências)</span></button>
+    <button class="btn sec" id="bSigned" type="button"><span class="desk">Escolher PDFs assinados</span><span class="mob">📥 Escolher PDFs assinados (Transferências)</span></button>
     <ul class="files" id="signList"></ul>
     <div class="status" id="signStatus"></div>
   </section>
@@ -120,12 +125,12 @@ html.touch .desk,html:not(.touch) .mob,html.touch #bNew:not(.show){display:none!
   <section class="card" id="c4">
     <h2><span class="n">4</span>Enviar<span class="tipw"><button class="tip" type="button" aria-label="Ajuda" aria-expanded="false">i</button><span class="tipbox" role="note"><p id="toLine">Destinatário: —</p><p>Os PDFs assinados seguem em anexo, a partir da sua conta Gmail. A app pede confirmação antes de enviar, e o email fica em "Enviados".</p></span></span></h2>
     <p class="hint hidden" id="noClient">Falta o Google OAuth Client ID em "Os meus dados".</p>
-    <button class="btn red" id="bApiSend" type="button" disabled>Enviar pela minha conta Gmail</button>
+    <button class="btn red" id="bApiSend" type="button" disabled>✉️ Enviar pela minha conta Gmail</button>
     <div class="status" id="sendStatus"></div>
     <div class="success hidden" id="sentBox"></div>
     <button class="btn sec" id="bNew" type="button">Nova denúncia</button>
   </section>
-  <p class="hint" style="text-align:center">Versão 2026-12-21 09:00</p>
+  <p class="hint" style="text-align:center">Versão 2026-12-21 09:30</p>
 </main>
 
 <datalist id="makes"><option value="Audi"><option value="BMW"><option value="Citroën"><option value="Dacia"><option value="Fiat"><option value="Ford"><option value="Honda"><option value="Hyundai"><option value="Kia"><option value="Mazda"><option value="Mercedes-Benz"><option value="Mini"><option value="Mitsubishi"><option value="Nissan"><option value="Opel"><option value="Peugeot"><option value="Renault"><option value="Seat"><option value="Skoda"><option value="Smart"><option value="Tesla"><option value="Toyota"><option value="Volkswagen"><option value="Volvo"></datalist>
@@ -143,22 +148,34 @@ html.touch .desk,html:not(.touch) .mob,html.touch #bNew:not(.show){display:none!
 <dialog id="dlg">
   <form method="dialog" id="setForm">
     <h2>Os meus dados</h2>
-    <p class="hint">Guardados só neste telemóvel. Aparecem no texto da denúncia.</p>
+    <p class="hint">Guardados só neste telemóvel.</p>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" aria-selected="true" data-tab="tMe">👤 Eu</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="tMail">✉️ Email</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="tSvc">⚙️ Serviços</button>
+    </div>
+    <div class="tabp" id="tMe" role="tabpanel">
+    <p class="hint">Aparecem no texto da denúncia.</p>
     <label for="sName">Nome completo</label><input id="sName" autocomplete="name">
     <label for="sShort">Nome para a despedida</label><input id="sShort" placeholder="ex.: Rui Baltazar">
     <label for="sCC">N.º do Cartão de Cidadão</label><input id="sCC" inputmode="numeric">
     <label for="sAddr">Morada (rua, n.º, andar, código postal, localidade)</label><textarea id="sAddr"></textarea>
+    </div>
+    <div class="tabp hidden" id="tMail" role="tabpanel">
     <label for="sTo1">Destinatário, linha 1</label><input id="sTo1" placeholder="Exmo. Senhor Comandante Distrital da">
     <label for="sTo2">Destinatário, linha 2</label><input id="sTo2" placeholder="Polícia de Segurança Pública de Coimbra">
     <label for="sEmail">Email da polícia</label><input id="sEmail" type="email" inputmode="email">
     <label for="sSubj">Assunto do email</label><input id="sSubj">
     <label for="sBody">Texto do email (a assinatura com o seu nome é acrescentada no fim)</label><textarea id="sBody" style="min-height:160px"></textarea>
     <label for="sCc">Cópia para (o seu email, opcional)</label><input id="sCc" type="email" inputmode="email">
+    </div>
+    <div class="tabp hidden" id="tSvc" role="tabpanel">
     <label for="sPR">Leitura de matrículas: token do Plate Recognizer (grátis, 2500 fotos/mês)</label><input id="sPR" type="password" placeholder="token" autocomplete="off">
     <p class="hint">Crie uma conta grátis em platerecognizer.com e copie o token em "Snapshot Cloud". Fica só neste dispositivo.</p>
     <label for="sClaude">Claude (opcional, pago à parte): chave da API Anthropic</label><input id="sClaude" type="password" placeholder="sk-ant-..." autocomplete="off">
     <p class="hint">Fica só neste dispositivo e é enviada apenas para api.anthropic.com. Crie em platform.claude.com → API Keys e defina um limite de gastos.</p>
     <label for="sGClient">Google (envio pelo Gmail): OAuth Client ID</label><input id="sGClient" placeholder="xxxx.apps.googleusercontent.com" autocomplete="off">
+    </div>
     <button class="btn" value="save">Guardar</button>
   </form>
 </dialog>
@@ -168,6 +185,10 @@ html.touch .desk,html:not(.touch) .mob,html.touch #bNew:not(.show){display:none!
 <script>
 {
 const $ = id => document.getElementById(id);
+document.querySelector('#dlg .tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  document.querySelectorAll('#dlg .tabs [data-tab]').forEach(x => { const on = x === b; x.setAttribute('aria-selected', on); $(x.dataset.tab).classList.toggle('hidden', !on); });
+});
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 if (TOUCH) document.documentElement.classList.add('touch');
 // Info tooltips: hover on desktop, tap to open/close on touch, Esc or tap elsewhere closes.
@@ -392,7 +413,7 @@ function renumber(){
   items.forEach((it, i) => it.el.querySelector('.meta b').textContent = 'Denúncia ' + (i + 1));
   $('emptyHint').classList.toggle('hidden', items.length > 0);
   $('bMake').disabled = !items.length;
-  $('bMake').textContent = (TOUCH ? 'Criar e guardar ' : 'Gerar ') + (items.length > 1 ? items.length + ' PDFs' : 'PDF');
+  $('bMake').textContent = '📄 ' + (TOUCH ? 'Criar e guardar ' : 'Gerar ') + (items.length > 1 ? items.length + ' PDFs' : 'PDF');
 }
 function invalidate(){ if (unsigned.length) { unsigned = []; $('bSave').classList.add('hidden'); $('bZip').disabled = true; $('makeStatus').textContent = 'Dados alterados: gere os PDFs de novo.'; } }
 
