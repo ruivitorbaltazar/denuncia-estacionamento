@@ -73,7 +73,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
 @media (hover:hover){.tipw:hover .tipbox{display:block}}
 .item .top .meta .head{display:flex;align-items:center;gap:8px}.item .top .meta .head .tipw{margin-left:0}
 .st:empty{display:none}
-html.touch .desk,html:not(.touch) .mob{display:none!important}
+html.touch .desk,html:not(.touch) .mob,html.touch #bNew:not(.show){display:none!important}
 </style>
 </head>
 <body>
@@ -96,6 +96,7 @@ html.touch .desk,html:not(.touch) .mob{display:none!important}
     <div id="items"></div>
     <button class="btn" id="bMake" type="button" disabled>Gerar PDF</button>
     <div class="status" id="makeStatus"></div>
+    <button class="btn sec small mob hidden" id="bSave" type="button">Guardar outra vez</button>
   </section>
 
   <section class="card" id="c3">
@@ -105,15 +106,13 @@ html.touch .desk,html:not(.touch) .mob{display:none!important}
 <li>Ative a assinatura visível na página 1, por baixo do seu nome. Escolha <b>Chave Móvel Digital</b> → <b>Assinar</b>.</li>
 <li>Escolha a pasta, introduza o PIN de assinatura e o código SMS.</li>
 <li>Arraste os PDFs assinados para esta página. A app associa cada um à sua denúncia.</li></ol></span>
-<span class="mob"><p><b>Assinar um a um</b> (app gov.pt ou site):</p><ol>
-<li>Guarde os PDFs (Guardar em Ficheiros) ou abra-os na app <b>gov.pt</b> → Assinar documentos.</li>
-<li>Assine cada um, com a assinatura na página 1 por baixo do seu nome.</li>
+<span class="mob"><p><b>Assinar um a um</b>:</p><ol>
+<li>Os PDFs ficam em Ficheiros → <b>Transferências</b>.</li>
+<li>Assine cada um na app <b>gov.pt</b> → Assinar documentos (assinatura na página 1, por baixo do seu nome) e guarde-o em Transferências.</li>
 <li>Volte aqui e escolha os PDFs assinados.</li></ol></span></span></span></h2>
     <button class="btn desk" id="bZip" type="button" disabled>Descarregar todos (ZIP)</button>
-    <button class="btn mob" id="bSave" type="button" disabled>Guardar / partilhar PDF</button>
-    <a class="btn sec mob" href="https://frtend.reg.cmd.autenticacao.gov.pt/Ama.Registry.Frontend/Processes/DigitalSignature/DocumentSigning.aspx" target="_blank" rel="noopener">Assinar no site autenticacao.gov.pt</a>
     <input id="fSigned" type="file" accept="application/pdf,.pdf" multiple class="hidden">
-    <button class="btn sec" id="bSigned" type="button">Escolher PDFs assinados</button>
+    <button class="btn sec" id="bSigned" type="button"><span class="desk">Escolher PDFs assinados</span><span class="mob">Escolher PDFs assinados (Transferências)</span></button>
     <ul class="files" id="signList"></ul>
     <div class="status" id="signStatus"></div>
   </section>
@@ -126,7 +125,7 @@ html.touch .desk,html:not(.touch) .mob{display:none!important}
     <div class="success hidden" id="sentBox"></div>
     <button class="btn sec" id="bNew" type="button">Nova denúncia</button>
   </section>
-  <p class="hint" style="text-align:center">Versão 2026-12-09 20:30</p>
+  <p class="hint" style="text-align:center">Versão 2026-12-21 09:00</p>
 </main>
 
 <datalist id="makes"><option value="Audi"><option value="BMW"><option value="Citroën"><option value="Dacia"><option value="Fiat"><option value="Ford"><option value="Honda"><option value="Hyundai"><option value="Kia"><option value="Mazda"><option value="Mercedes-Benz"><option value="Mini"><option value="Mitsubishi"><option value="Nissan"><option value="Opel"><option value="Peugeot"><option value="Renault"><option value="Seat"><option value="Skoda"><option value="Smart"><option value="Tesla"><option value="Toyota"><option value="Volkswagen"><option value="Volvo"></datalist>
@@ -169,7 +168,8 @@ html.touch .desk,html:not(.touch) .mob{display:none!important}
 <script>
 {
 const $ = id => document.getElementById(id);
-if (matchMedia('(pointer: coarse)').matches) document.documentElement.classList.add('touch');
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+if (TOUCH) document.documentElement.classList.add('touch');
 // Info tooltips: hover on desktop, tap to open/close on touch, Esc or tap elsewhere closes.
 document.addEventListener('click', e => {
   const b = e.target.closest('.tip'), w = b?.parentElement;
@@ -352,14 +352,14 @@ function addItem(){
     <div class="top"><img alt="Fotografia ${it.id}"><div class="meta"><div class="head"><b>Denúncia ${items.length}</b><span class="tipw"><button class="tip" type="button" aria-label="Ajuda" aria-expanded="false">i</button><span class="tipbox" role="note" data-notes>A ler fotografia…</span></span></div><div class="st">A ler fotografia…</div></div><button class="x" type="button" aria-label="Remover">✕</button></div>
     <div class="row"><div><label for="${fid('date')}">Data</label><input id="${fid('date')}" data-k="date" type="date"></div><div><label for="${fid('time')}">Hora</label><input id="${fid('time')}" data-k="time" type="time"></div></div>
     <label for="${fid('street')}">Rua</label><input id="${fid('street')}" data-k="street" autocomplete="off">
-    <div class="chips"></div>
-    <div class="row"><button class="btn sec small map" type="button">Escolher no mapa</button><button class="btn sec small loc" type="button">Usar localização atual</button></div>
-    <button class="btn sec small ai hidden" type="button">Analisar com Claude</button>
+    <div class="chips desk"></div>
+    <div class="row desk"><button class="btn sec small map" type="button">Escolher no mapa</button><button class="btn sec small loc" type="button">Usar localização atual</button></div>
+    <button class="btn sec small ai hidden desk" type="button">Analisar com Claude</button>
     <div class="row"><div><label for="${fid('door')}">Junto ao N.º de Polícia</label><input id="${fid('door')}" data-k="door" inputmode="numeric" autocomplete="off"></div><div><label for="${fid('city')}">Localidade</label><input id="${fid('city')}" data-k="city" autocomplete="off"></div></div>
     <label for="${fid('plate')}">Matrícula</label><input id="${fid('plate')}" data-k="plate" autocapitalize="characters" placeholder="AA-00-AA" autocomplete="off">
     <div class="row"><div><label for="${fid('make')}">Marca</label><input id="${fid('make')}" data-k="make" list="makes" autocomplete="off"></div><div><label for="${fid('model')}">Modelo</label><input id="${fid('model')}" data-k="model" autocomplete="off"></div></div>
     <label for="${fid('inf')}">Infração</label><select id="${fid('inf')}" data-k="inf">${INF.map(i => `<option value="${i.k}">${esc(i.l)}</option>`).join('')}</select>
-    <label for="${fid('desc')}">Descrição (texto que aparece na denúncia)</label><textarea id="${fid('desc')}" data-k="desc"></textarea>`;
+    <div class="desk"><label for="${fid('desc')}">Descrição (texto que aparece na denúncia)</label><textarea id="${fid('desc')}" data-k="desc"></textarea></div>`;
   $('items').appendChild(el);
   it.el = el;
   el.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; it.f[k] = e.target.value; if (k === 'inf') { it.f.desc = INF.find(i => i.k === it.f.inf).d; put(it, 'desc'); } invalidate(); });
@@ -392,9 +392,9 @@ function renumber(){
   items.forEach((it, i) => it.el.querySelector('.meta b').textContent = 'Denúncia ' + (i + 1));
   $('emptyHint').classList.toggle('hidden', items.length > 0);
   $('bMake').disabled = !items.length;
-  $('bMake').textContent = items.length > 1 ? `Gerar ${items.length} PDFs` : 'Gerar PDF';
+  $('bMake').textContent = (TOUCH ? 'Criar e guardar ' : 'Gerar ') + (items.length > 1 ? items.length + ' PDFs' : 'PDF');
 }
-function invalidate(){ if (unsigned.length) { unsigned = []; $('bSave').disabled = true; $('bZip').disabled = true; $('makeStatus').textContent = 'Dados alterados: gere os PDFs de novo.'; } }
+function invalidate(){ if (unsigned.length) { unsigned = []; $('bSave').classList.add('hidden'); $('bZip').disabled = true; $('makeStatus').textContent = 'Dados alterados: gere os PDFs de novo.'; } }
 
 async function processFile(file, opts = {}){
   const it = addItem();
@@ -422,7 +422,7 @@ async function processFile(file, opts = {}){
   if (lat == null && (opts.fresh || recentShot)) { const g = await deviceGps(); if (g) { [lat, lon] = g; src = opts.fresh ? 'GPS do telemóvel' : 'GPS do telemóvel (foto tirada há pouco)'; } }
   if (lat != null) {
     notes.push(await locate(it, lat, lon, src));
-  } else { notes.push('<span class="errmsg">foto sem localização</span>' + ': escolha no mapa, numa morada recente, ou escreva a rua'); recentChips(it); }
+  } else { notes.push('<span class="errmsg">foto sem localização</span>' + ': ' + (TOUCH ? 'escreva a rua' : 'escolha no mapa, numa morada recente, ou escreva a rua')); recentChips(it); }
   it.notes = notes;
   status(it, notes.join(' · '));
   return it;
@@ -653,9 +653,11 @@ $('bMake').onclick = async () => {
     }
     save(L_KEY, {inf: items[items.length-1].f.inf});
     remember(items.map(it => ({street:it.f.street, door:it.f.door, city:it.f.city, lat:it.lat, lon:it.lon})));
-    $('bSave').disabled = false; $('bZip').disabled = false; $('bSave').textContent = unsigned.length > 1 ? `Guardar / partilhar ${unsigned.length} PDFs` : 'Guardar / partilhar PDF';
+    $('bSave').classList.remove('hidden'); $('bZip').disabled = false;
     $('c2').classList.add('done');
-    st.innerHTML = `<span class="okmsg">${unsigned.length > 1 ? unsigned.length + ' PDFs prontos' : 'PDF pronto'}.</span> Passe ao passo 3.`;
+    const ok = unsigned.length > 1 ? unsigned.length + ' PDFs' : 'PDF';
+    if (TOUCH) { await download(unsigned); st.innerHTML = `<span class="okmsg">${ok} guardado${unsigned.length > 1 ? 's' : ''} em Transferências.</span> Assine e passe ao passo 3.`; }
+    else st.innerHTML = `<span class="okmsg">${unsigned.length > 1 ? unsigned.length + ' PDFs prontos' : 'PDF pronto'}.</span> Passe ao passo 3.`;
     $('c3').scrollIntoView({behavior:'smooth'});
   } catch (e) { st.innerHTML = '<span class="errmsg">Erro a gerar o PDF:</span> ' + esc(e.message); }
 };
@@ -664,7 +666,6 @@ $('bMake').onclick = async () => {
 async function download(files){ for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); await sleep(400); } }
 $('bSave').onclick = async () => {
   if (!unsigned.length) return;
-  if (navigator.canShare?.({files:unsigned})) { try { await navigator.share({files:unsigned}); return; } catch (e) { if (e.name === 'AbortError') return; } }
   download(unsigned);
 };
 $('bSigned').onclick = () => $('fSigned').click();
@@ -765,7 +766,7 @@ $('bConfirmSend').onclick = async e => {
       <p>${n} PDF${n > 1 ? 's' : ''} assinado${n > 1 ? 's' : ''} enviado${n > 1 ? 's' : ''} para <b>${esc(m.to)}</b> em ${esc(when)}.</p>
       <p class="hint">Tem uma cópia em "Enviados" no Gmail.</p>`;
     $('sentBox').classList.remove('hidden'); $('sentBox').scrollIntoView({behavior:'smooth', block:'center'});
-    $('c4').classList.add('done'); $('bApiSend').disabled = true; $('bApiSend').textContent = 'Enviado';
+    $('c4').classList.add('done'); $('bNew').classList.add('show'); $('bApiSend').disabled = true; $('bApiSend').textContent = 'Enviado';
   } catch (err) { st.innerHTML = '<span class="errmsg">Não foi enviado:</span> ' + esc(err.message || err) + '. Pode usar as outras formas de envio.'; }
 };
 $('bNew').onclick = () => location.reload();
