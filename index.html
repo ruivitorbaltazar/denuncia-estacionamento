@@ -811,7 +811,7 @@ $('bConfirmSend').onclick = async e => {
     refreshApiBtn();
     if (err.unsure) {
       unsure = true; $('bNew').classList.add('show');
-      st.innerHTML = `<span class="errmsg">Envio por confirmar:</span> não recebemos a resposta do Gmail (${esc(err.message)}). O email pode ter sido enviado. Veja em <a href="https://mail.google.com/mail/#sent" target="_blank" rel="noopener">Enviados</a> antes de tentar de novo.`;
+      st.innerHTML = `<span class="errmsg">Envio por confirmar:</span> não recebemos a resposta do Gmail (${esc(err.message)}). O email pode ter sido enviado. Veja em <a style="color:inherit" href="https://mail.google.com/mail/#sent" target="_blank" rel="noopener">Enviados</a> antes de tentar de novo.`;
     } else st.innerHTML = '<span class="errmsg">Não foi enviado:</span> ' + esc(String(err.message || err).replace(/\.$/, '')) + '. Tente de novo.';
   }
 };
