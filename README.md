@@ -27,4 +27,4 @@ The app sends the email directly from your Gmail account. It needs your own Goog
 5. Google Auth Platform -> Clients -> Create client -> **Web application**. Under **Authorized JavaScript origins** add `https://ruivitorbaltazar.github.io`.
 6. Copy the Client ID (`...apps.googleusercontent.com`) into the app: "Os meus dados" -> "Google (envio pelo Gmail): OAuth Client ID".
 
-"Enviar pela minha conta Gmail" asks for confirmation (recipient, Cc, subject, attachments), sends with the signed PDFs attached and shows a confirmation. The message appears in Gmail's Sent folder. The app can only send, not read your mail.
+"Enviar pela minha conta Gmail" asks for confirmation (recipient, Cc, subject, attachments), sends with the signed PDFs attached and shows a confirmation. The message appears in Gmail's Sent folder. The app can only send, not read your mail. If Gmail's reply never arrives, the app says the send is unconfirmed and asks you to check Sent before retrying.
