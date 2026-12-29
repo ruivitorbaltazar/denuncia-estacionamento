@@ -684,7 +684,6 @@ $('bMake').onclick = async () => {
     remember(items.map(it => ({street:it.f.street, door:it.f.door, city:it.f.city, lat:it.lat, lon:it.lon})));
     $('bSave').classList.remove('hidden'); $('bZip').disabled = false;
     $('c2').classList.add('done');
-    const ok = unsigned.length > 1 ? unsigned.length + ' PDFs' : 'PDF';
     if (TOUCH) { if (!await savePhone()) return; }
     else st.innerHTML = `<span class="okmsg">${unsigned.length > 1 ? unsigned.length + ' PDFs prontos' : 'PDF pronto'}.</span> Passe ao passo 3.`;
     $('c3').scrollIntoView({behavior:'smooth'});
