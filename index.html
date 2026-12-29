@@ -130,7 +130,7 @@ html.touch .desk,html:not(.touch) .mob,html.touch #bNew:not(.show){display:none!
     <div class="success hidden" id="sentBox"></div>
     <button class="btn sec" id="bNew" type="button">Nova denúncia</button>
   </section>
-  <p class="hint" style="text-align:center">Versão 2026-12-21 09:30</p>
+  <p class="hint" style="text-align:center">Versão 2026-12-29 10:30</p>
 </main>
 
 <datalist id="makes"><option value="Audi"><option value="BMW"><option value="Citroën"><option value="Dacia"><option value="Fiat"><option value="Ford"><option value="Honda"><option value="Hyundai"><option value="Kia"><option value="Mazda"><option value="Mercedes-Benz"><option value="Mini"><option value="Mitsubishi"><option value="Nissan"><option value="Opel"><option value="Peugeot"><option value="Renault"><option value="Seat"><option value="Skoda"><option value="Smart"><option value="Tesla"><option value="Toyota"><option value="Volkswagen"><option value="Volvo"></datalist>
@@ -768,27 +768,52 @@ $('bApiSend').onclick = () => {
   const unsignedCount = items.filter(x => x.file && (!x.signed || !x.sig?.signed)).length;
   $('sendSummary').innerHTML = `<p><b>Para:</b> ${esc(m.to)}${settings.sCc ? `<br><b>Cc:</b> ${esc(settings.sCc)}` : ''}<br><b>Assunto:</b> ${esc(m.subject)}</p>
     <p><b>Anexos (${signedFiles.length}, ${(size/1048576).toFixed(1)} MB):</b><br>${signedFiles.map(f => esc(f.name)).join('<br>')}</p>
+    ${unsure ? '<p class="errmsg">A tentativa anterior pode ter sido enviada. Confirme em "Enviados" no Gmail para não enviar duas vezes.</p>' : ''}
     ${unsignedCount ? `<p class="errmsg">Atenção: ${unsignedCount} denúncia(s) sem PDF assinado.</p>` : ''}
     <p class="hint">O email sai da sua conta Gmail e fica em "Enviados". Não é possível anular depois de enviar.</p>`;
   $('sendDlg').showModal();
 };
+// Uses the JSON endpoint: replies from /upload/... carry no CORS headers, so the browser reports a network error even when the email was sent.
+const GAPI = 'https://gmail.googleapis.com', SENDPATH = '/gmail/v1/users/me/messages/send';
+let unsure = false; // a previous attempt may have been delivered
+async function gmailPost(url, type, body){
+  try { return await fetch(url, {method:'POST', headers:{Authorization:'Bearer ' + tokens[GSEND].tok, 'Content-Type':type}, body}); }
+  catch (e) { throw Object.assign(new Error(e.message || 'sem resposta'), {unsure:true}); }
+}
+async function gmailSend(mime){
+  const raw = b64(new TextEncoder().encode(mime)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  let r = await gmailPost(GAPI + SENDPATH, 'application/json', JSON.stringify({raw})), msg = '';
+  const readErr = async () => { if (!r.ok) msg = (await r.json().catch(() => ({}))).error?.message || 'Google ' + r.status; };
+  await readErr();
+  // rejected for size, so certainly not sent: the upload endpoint takes up to 35 MB
+  if (r.status === 413 || (r.status === 400 && /payload size|too large/i.test(msg))) { r = await gmailPost(GAPI + '/upload' + SENDPATH + '?uploadType=media', 'message/rfc822', mime); await readErr(); }
+  if (r.status === 401) delete tokens[GSEND];
+  if (!r.ok) throw Object.assign(new Error(msg), {unsure: r.status >= 500});
+}
 $('bConfirmSend').onclick = async e => {
   e.preventDefault(); $('sendDlg').close();
-  const st = $('sendStatus'), m = mail();
+  const st = $('sendStatus'), m = mail(), files = [...signedFiles];
+  $('bApiSend').disabled = true;
   try {
     st.textContent = 'A ligar à sua conta Google…';
     await getToken(GSEND);
     st.textContent = 'A enviar…';
-    const r = await fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media', {method:'POST', headers:{Authorization:'Bearer ' + tokens[GSEND].tok, 'Content-Type':'message/rfc822'}, body: await buildMime(m, signedFiles)});
-    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error?.message || 'Google ' + r.status); }
-    const n = signedFiles.length, when = new Date().toLocaleString('pt-PT', {dateStyle:'short', timeStyle:'short'});
+    await gmailSend(await buildMime(m, files));
+    unsure = false;
+    const n = files.length, when = new Date().toLocaleString('pt-PT', {dateStyle:'short', timeStyle:'short'});
     st.textContent = '';
     $('sentBox').innerHTML = `<h3>✓ Denúncia${n > 1 ? 's' : ''} enviada${n > 1 ? 's' : ''}</h3>
       <p>${n} PDF${n > 1 ? 's' : ''} assinado${n > 1 ? 's' : ''} enviado${n > 1 ? 's' : ''} para <b>${esc(m.to)}</b> em ${esc(when)}.</p>
       <p class="hint">Tem uma cópia em "Enviados" no Gmail.</p>`;
     $('sentBox').classList.remove('hidden'); $('sentBox').scrollIntoView({behavior:'smooth', block:'center'});
     $('c4').classList.add('done'); $('bNew').classList.add('show'); $('bApiSend').disabled = true; $('bApiSend').textContent = 'Enviado';
-  } catch (err) { st.innerHTML = '<span class="errmsg">Não foi enviado:</span> ' + esc(err.message || err) + '. Pode usar as outras formas de envio.'; }
+  } catch (err) {
+    refreshApiBtn();
+    if (err.unsure) {
+      unsure = true; $('bNew').classList.add('show');
+      st.innerHTML = `<span class="errmsg">Envio por confirmar:</span> não recebemos a resposta do Gmail (${esc(err.message)}). O email pode ter sido enviado. Veja em <a href="https://mail.google.com/mail/#sent" target="_blank" rel="noopener">Enviados</a> antes de tentar de novo.`;
+    } else st.innerHTML = '<span class="errmsg">Não foi enviado:</span> ' + esc(String(err.message || err).replace(/\.$/, '')) + '. Tente de novo.';
+  }
 };
 $('bNew').onclick = () => location.reload();
 }
