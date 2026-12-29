@@ -100,6 +100,7 @@ html.touch .desk,html:not(.touch) .mob,html.touch #bNew:not(.show){display:none!
     <p class="hint" id="emptyHint">Ainda sem fotografias.</p>
     <div id="items"></div>
     <button class="btn" id="bMake" type="button" disabled>📄 <span class="desk">Gerar PDF</span><span class="mob">Criar e guardar PDF</span></button>
+    <p class="hint mob hidden" id="iosHint">No menu que abre, escolha <b>Guardar em Ficheiros</b> → pasta <b>Transferências</b> → <b>Guardar</b>.</p>
     <div class="status" id="makeStatus"></div>
     <button class="btn sec small mob hidden" id="bSave" type="button">Guardar outra vez</button>
   </section>
@@ -133,7 +134,7 @@ html.touch .desk,html:not(.touch) .mob,html.touch #bNew:not(.show){display:none!
     <div class="success hidden" id="sentBox"></div>
     <button class="btn sec" id="bNew" type="button">Nova denúncia</button>
   </section>
-  <p class="hint" style="text-align:center">Versão 2026-12-29 10:30</p>
+  <p class="hint" style="text-align:center">Versão 2026-12-29 10:45</p>
 </main>
 
 <datalist id="makes"><option value="Audi"><option value="BMW"><option value="Citroën"><option value="Dacia"><option value="Fiat"><option value="Ford"><option value="Honda"><option value="Hyundai"><option value="Kia"><option value="Mazda"><option value="Mercedes-Benz"><option value="Mini"><option value="Mitsubishi"><option value="Nissan"><option value="Opel"><option value="Peugeot"><option value="Renault"><option value="Seat"><option value="Skoda"><option value="Smart"><option value="Tesla"><option value="Toyota"><option value="Volkswagen"><option value="Volvo"></datalist>
@@ -194,6 +195,10 @@ document.querySelector('#dlg .tabs').addEventListener('click', e => {
 });
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 if (TOUCH) document.documentElement.classList.add('touch');
+// iPhone/iPad: a download link opens the PDF viewer when the app runs from the Home Screen, so save through the share sheet instead.
+const IOS_SHARE = (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) &&
+  !!navigator.canShare?.({files: [new File(['x'], 'x.pdf', {type:'application/pdf'})]});
+if (IOS_SHARE) $('iosHint').classList.remove('hidden');
 // Info tooltips: hover on desktop, tap to open/close on touch, Esc or tap elsewhere closes.
 document.addEventListener('click', e => {
   const b = e.target.closest('.tip'), w = b?.parentElement;
@@ -680,7 +685,7 @@ $('bMake').onclick = async () => {
     $('bSave').classList.remove('hidden'); $('bZip').disabled = false;
     $('c2').classList.add('done');
     const ok = unsigned.length > 1 ? unsigned.length + ' PDFs' : 'PDF';
-    if (TOUCH) { await download(unsigned); st.innerHTML = `<span class="okmsg">${ok} guardado${unsigned.length > 1 ? 's' : ''} em Transferências.</span> Assine e passe ao passo 3.`; }
+    if (TOUCH) { if (!await savePhone()) return; }
     else st.innerHTML = `<span class="okmsg">${unsigned.length > 1 ? unsigned.length + ' PDFs prontos' : 'PDF pronto'}.</span> Passe ao passo 3.`;
     $('c3').scrollIntoView({behavior:'smooth'});
   } catch (e) { st.innerHTML = '<span class="errmsg">Erro a gerar o PDF:</span> ' + esc(e.message); }
@@ -688,9 +693,21 @@ $('bMake').onclick = async () => {
 
 // ---------- step 3 ----------
 async function download(files){ for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); await sleep(400); } }
+// Phone: save all the PDFs. Returns false when nothing was saved. iOS only says the sheet was completed, not where the files went.
+async function savePhone(){
+  const st = $('makeStatus'), n = unsigned.length, many = n > 1, ok = many ? n + ' PDFs' : 'PDF';
+  if (!IOS_SHARE) { await download(unsigned); st.innerHTML = `<span class="okmsg">${ok} guardado${many ? 's' : ''} em Transferências.</span> Assine e passe ao passo 3.`; return true; }
+  try { await navigator.share({files: unsigned}); st.innerHTML = `<span class="okmsg">${many ? ok + ' criados' : 'PDF criado'}.</span> Se escolheu "Guardar em Ficheiros", passe ao passo 3.`; return true; }
+  catch (e) {
+    // AbortError: closed without saving. NotAllowedError: creating took too long, so iOS wants a fresh tap.
+    st.innerHTML = e.name === 'AbortError' ? '<span class="errmsg">Ainda não guardou.</span> Toque em "Guardar outra vez".'
+      : e.name === 'NotAllowedError' ? `<b>${many ? ok + ' prontos' : 'PDF pronto'}.</b> Toque em "Guardar outra vez" para guardar.`
+      : '<span class="errmsg">Não foi possível guardar:</span> ' + esc(e.message || e);
+    return false;
+  }
+}
 $('bSave').onclick = async () => {
-  if (!unsigned.length) return;
-  download(unsigned);
+  if (unsigned.length && await savePhone()) $('c3').scrollIntoView({behavior:'smooth'});
 };
 // gov.pt publishes no link that opens the app directly, so go through its store page ("Abrir"). New tab: this page keeps the complaints.
 if (/Android/i.test(navigator.userAgent)) $('bGov').href = 'https://play.google.com/store/apps/details?id=id.gov.pt';
