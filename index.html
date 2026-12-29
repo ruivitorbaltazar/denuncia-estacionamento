@@ -113,9 +113,12 @@ html.touch .desk,html:not(.touch) .mob,html.touch #bNew:not(.show){display:none!
 <li>Arraste os PDFs assinados para esta página. A app associa cada um à sua denúncia.</li></ol></span>
 <span class="mob"><p><b>Assinar um a um</b>:</p><ol>
 <li>Os PDFs ficam em Ficheiros → <b>Transferências</b>.</li>
-<li>Assine cada um na app <b>gov.pt</b> → Assinar documentos (assinatura na página 1, por baixo do seu nome) e guarde-o em Transferências.</li>
+<li>Toque em <b>Assinar na app gov.pt</b>. Abre a página da app na loja: toque em <b>Abrir</b>.</li>
+<li>Na app: <b>Autenticação gov.pt</b> → <b>Assinar documentos digitalmente</b>. Escolha cada PDF em Transferências (assinatura na página 1, por baixo do seu nome) e guarde-o em Transferências.</li>
 <li>Volte aqui e escolha os PDFs assinados.</li></ol></span></span></span></h2>
     <button class="btn desk" id="bZip" type="button" disabled>Descarregar todos (ZIP)</button>
+    <a class="btn mob" id="bGov" href="https://apps.apple.com/pt/app/gov-pt/id1384884826" target="_blank" rel="noopener">✍️ Assinar na app gov.pt</a>
+    <p class="hint mob">Abre a loja de aplicações. Toque em "Abrir" e depois volte aqui.</p>
     <input id="fSigned" type="file" accept="application/pdf,.pdf" multiple class="hidden">
     <button class="btn sec" id="bSigned" type="button"><span class="desk">Escolher PDFs assinados</span><span class="mob">📥 Escolher PDFs assinados (Transferências)</span></button>
     <ul class="files" id="signList"></ul>
@@ -689,6 +692,8 @@ $('bSave').onclick = async () => {
   if (!unsigned.length) return;
   download(unsigned);
 };
+// gov.pt publishes no link that opens the app directly, so go through its store page ("Abrir"). New tab: this page keeps the complaints.
+if (/Android/i.test(navigator.userAgent)) $('bGov').href = 'https://play.google.com/store/apps/details?id=id.gov.pt';
 $('bSigned').onclick = () => $('fSigned').click();
 async function checkSig(f){
   const txt = new TextDecoder('latin1').decode(new Uint8Array(await f.arrayBuffer()));
